@@ -47,8 +47,15 @@ local ok, err = pcall(function()
 	)
 	request("close")
 	move(Vector3.new(0, 4, 10))
-	pull("Metal deposit 1")
+	pull("Exposed drive coupling")
 	check(latest.stored == 1 and latest.salvage == 5, "fresh scrap credits and loads")
+	local coupling = world:FindFirstChild("Exposed drive coupling") :: BasePart
+	check(
+		coupling.Transparency == 1 and coupling:GetAttribute("Depleted") == true,
+		"coupling leaves its socket"
+	)
+	pull("Exposed drive coupling")
+	check(latest.stored == 1 and latest.salvage == 5, "coupling cannot be extracted twice")
 	pull("Metal deposit 2")
 	check(latest.stored == 2, "Rusthand two-slot capacity")
 	local before = latest.salvage
@@ -94,7 +101,7 @@ local ok, err = pcall(function()
 	pull("Ferrite seam 2")
 	pull("Ferrite seam 3")
 	move(Vector3.new(0, 4, 10))
-	pull("Metal deposit 1")
+	pull("Metal deposit 2")
 	check(latest.stored == 4, "Induction stores four distinct pieces")
 	move(Vector3.new(15, 4, -20))
 	task.wait(6)

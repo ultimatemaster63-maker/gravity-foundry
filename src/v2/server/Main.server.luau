@@ -339,16 +339,26 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			return
 		end
 		local d = chosen
+		if d.part:GetAttribute("OneShotSource") and #s.held >= capacity then
+			sync(p, "Launch stored metal first • coupling needs a free field slot")
+			return
+		end
 		if d.part:GetAttribute("OneShotSource") then
 			d.part:SetAttribute("Depleted", true)
 			d.part.Transparency = 1
 			d.part.CanQuery = false
+			d.part.CanCollide = false
 		end
 		s.cooldowns[d.key] = now + d.regrow
 		s.generations[d.key] = (s.generations[d.key] or 0) + 1
 		Economy.claim(s.ledger, d.key .. ":" .. s.generations[d.key], d.kind, d.amount)
 		if #s.held < capacity then
 			local metal = part("Loaded metal", Vector3.new(1.2, 0.45, 1), d.part.CFrame, copper)
+			if d.part:GetAttribute("OneShotSource") then
+				metal.Size = d.part.Size
+				metal.Shape = d.part.Shape
+				metal.Material = d.part.Material
+			end
 			metal.CanCollide = false
 			metal.CanQuery = false
 			metal.CanTouch = false
