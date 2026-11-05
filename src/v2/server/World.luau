@@ -1,0 +1,124 @@
+--!strict
+local World = {}
+function World.build(): any
+	local world = Instance.new("Folder")
+	world.Name = "GravityFoundryV2Runtime"
+	world.Parent = workspace
+	local steel, copper = Color3.fromRGB(40, 54, 59), Color3.fromRGB(151, 112, 78)
+	local function part(
+		name: string,
+		size: Vector3,
+		cf: CFrame,
+		color: Color3,
+		material: Enum.Material?
+	): Part
+		local p = Instance.new("Part")
+		p.Name, p.Size, p.CFrame, p.Color = name, size, cf, color
+		p.Material = material or Enum.Material.Metal
+		p.Anchored = true
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.Parent = world
+		return p
+	end
+	part(
+		"Quay",
+		Vector3.new(72, 3, 80),
+		CFrame.new(0, -2, -18),
+		Color3.fromRGB(96, 99, 93),
+		Enum.Material.Concrete
+	)
+	part(
+		"Coastal water",
+		Vector3.new(500, 1, 500),
+		CFrame.new(0, -5, 0),
+		Color3.fromRGB(54, 91, 99),
+		Enum.Material.Glass
+	)
+	for _, x in { -34, 34 } do
+		part("Dock edge", Vector3.new(1, 1, 80), CFrame.new(x, 0, -18), steel)
+		for z = -50, 10, 12 do
+			part("Bollard", Vector3.new(1.5, 2, 1.5), CFrame.new(x, 0.5, z), copper).Shape =
+				Enum.PartType.Cylinder
+		end
+	end
+	for _, x in { -25, 25 } do
+		part("Crane leg", Vector3.new(2, 25, 3), CFrame.new(x, 12, -28), steel)
+	end
+	part(
+		"Lifting gantry",
+		Vector3.new(54, 3, 4),
+		CFrame.new(0, 25, -28),
+		Color3.fromRGB(186, 96, 60)
+	)
+	part("Hoist cable", Vector3.new(0.2, 10, 0.2), CFrame.new(-12, 18, -28), steel)
+	for i = 0, 9 do
+		local angle = math.rad(45 + i * 27)
+		part(
+			"Open lifting jaw",
+			Vector3.new(1, 2, 1),
+			CFrame.new(-12 + math.cos(angle) * 3, 10 + math.sin(angle) * 3, -28)
+				* CFrame.Angles(0, 0, angle),
+			copper
+		)
+	end
+	for z = -46, 12, 8 do
+		part(
+			"Maintenance route",
+			Vector3.new(0.5, 0.05, 3),
+			CFrame.new(0, -0.45, z),
+			Color3.fromRGB(186, 96, 60)
+		)
+	end
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "Maintenance bay"
+	spawn.Size = Vector3.new(8, 1, 8)
+	spawn.CFrame = CFrame.new(0, 0, 14)
+	spawn.Anchored, spawn.Neutral = true, true
+	spawn.Transparency = 1
+	spawn.Parent = world
+	local deposits = {}
+	for i, pos in ipairs({
+		Vector3.new(-7, 1.3, 5),
+		Vector3.new(7, 1.3, 5),
+		Vector3.new(-12, 1.3, -8),
+	}) do
+		part(
+			"Deposit bed",
+			Vector3.new(7, 2, 5),
+			CFrame.new(pos - Vector3.new(0, 1, 0)),
+			steel,
+			Enum.Material.Slate
+		)
+		local p = part(
+			"Metal deposit " .. i,
+			Vector3.new(3, 1.2, 2),
+			CFrame.new(pos) * CFrame.Angles(0.2, i * 0.6, 0.15),
+			copper,
+			Enum.Material.CorrodedMetal
+		)
+		p:SetAttribute("Deposit", true)
+		table.insert(deposits, p)
+	end
+	local target = part("Impact target", Vector3.new(8, 7, 1), CFrame.new(0, 4, -23), steel)
+	local targetCore = part(
+		"Target core",
+		Vector3.new(3, 3, 0.15),
+		CFrame.new(0, 4, -22.4),
+		Color3.fromRGB(215, 165, 75)
+	)
+	part("Target stand", Vector3.new(2, 3, 2), CFrame.new(0, 1, -23), steel)
+	local light = game:GetService("Lighting")
+	light.ClockTime, light.Brightness = 14, 2
+	light.Ambient = Color3.fromRGB(115, 122, 124)
+
+	require(script.Parent.Dressing).build(part)
+	return {
+		world = world,
+		part = part,
+		deposits = deposits,
+		target = target,
+		targetCore = targetCore,
+		spawn = spawn,
+	}
+end
+return World

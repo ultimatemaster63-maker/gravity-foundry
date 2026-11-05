@@ -1,1 +1,45 @@
-{"name":"Gravity Foundry V2 Loop","servePort":34873,"servePlaceIds":[0],"tree":{"$className":"DataModel","ReplicatedStorage":{"GravityFoundryShared":{"$className":"Folder","Gear":{"$path":"src/shared/Gear.luau"}}},"ServerScriptService":{"GravityFoundryV2Server":{"$className":"Folder","Main":{"$path":"src/v2/server/Main.server.luau"},"Economy":{"$path":"src/server/V2Economy.luau"}}},"StarterPlayer":{"StarterPlayerScripts":{"GravityFoundryV2Client":{"$className":"Folder","Main":{"$path":"src/v2/client/Main.client.luau"}}}}}}
+{
+  "name": "Gravity Foundry V2 Loop",
+  "servePort": 34873,
+  "servePlaceIds": [
+    0
+  ],
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "GravityFoundryShared": {
+        "$className": "Folder",
+        "Gear": {
+          "$path": "src/v2/shared/Gear.luau"
+        }
+      }
+    },
+    "ServerScriptService": {
+      "GravityFoundryV2Server": {
+        "$className": "Folder",
+        "Main": {
+          "$path": "src/v2/server/Main.server.luau"
+        },
+        "Economy": {
+          "$path": "src/server/V2Economy.luau"
+        },
+        "World": {
+          "$path": "src/v2/server/World.luau"
+        },
+        "Dressing": {
+          "$path": "src/v2/server/Dressing.luau"
+        }
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "GravityFoundryV2Client": {
+          "$className": "Folder",
+          "Main": {
+            "$path": "src/v2/client/Main.client.luau"
+          }
+        }
+      }
+    }
+  }
+}
