@@ -82,22 +82,57 @@ function World.build(): any
 		Vector3.new(7, 1.3, 5),
 		Vector3.new(-12, 1.3, -8),
 	}) do
-		part(
-			"Deposit bed",
-			Vector3.new(7, 2, 5),
-			CFrame.new(pos - Vector3.new(0, 1, 0)),
-			steel,
-			Enum.Material.Slate
-		)
-		local p = part(
-			"Metal deposit " .. i,
-			Vector3.new(3, 1.2, 2),
-			CFrame.new(pos) * CFrame.Angles(0.2, i * 0.6, 0.15),
-			copper,
-			Enum.Material.CorrodedMetal
-		)
-		p:SetAttribute("Deposit", true)
-		table.insert(deposits, p)
+		if i == 1 then
+			-- A damaged quay winch with one exposed drive coupling still fitted.
+			part("Winch gearbox", Vector3.new(5, 3, 3), CFrame.new(pos.X, 1.5, pos.Z), steel)
+			part(
+				"Winch mounting feet",
+				Vector3.new(6, 0.5, 4),
+				CFrame.new(pos.X, 0.25, pos.Z),
+				copper
+			)
+			part(
+				"Broken winch pipe",
+				Vector3.new(0.5, 3, 0.5),
+				CFrame.new(pos.X - 2.4, 2.7, pos.Z),
+				copper
+			)
+			part(
+				"Open coupling socket",
+				Vector3.new(1.8, 0.4, 1.8),
+				CFrame.new(pos.X, 3.2, pos.Z),
+				Color3.fromRGB(18, 24, 26),
+				Enum.Material.Slate
+			)
+			local component = part(
+				"Exposed drive coupling",
+				Vector3.new(1.2, 1.4, 1.2),
+				CFrame.new(pos.X, 4.05, pos.Z),
+				copper,
+				Enum.Material.CorrodedMetal
+			)
+			component.Shape = Enum.PartType.Cylinder
+			component:SetAttribute("OneShotSource", true)
+			component:SetAttribute("Deposit", true)
+			table.insert(deposits, component)
+		else
+			part(
+				"Deposit bed",
+				Vector3.new(7, 2, 5),
+				CFrame.new(pos - Vector3.new(0, 1, 0)),
+				steel,
+				Enum.Material.Slate
+			)
+			local p = part(
+				"Metal deposit " .. i,
+				Vector3.new(3, 1.2, 2),
+				CFrame.new(pos) * CFrame.Angles(0.2, i * 0.6, 0.15),
+				copper,
+				Enum.Material.CorrodedMetal
+			)
+			p:SetAttribute("Deposit", true)
+			table.insert(deposits, p)
+		end
 	end
 	local target = part("Impact target", Vector3.new(8, 7, 1), CFrame.new(0, 4, -23), steel)
 	local targetCore = part(

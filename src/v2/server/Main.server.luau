@@ -318,18 +318,20 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			return
 		end
 		for _, d in deposits do
-			local delta = d.part.Position - r.Position
-			local score = delta.Unit:Dot(dir.Unit)
-			local hit = sight(p, r.Position, delta)
-			if
-				delta.Magnitude <= reach
-				and score > best
-				and now >= (s.cooldowns[d.key] or 0)
-				and hit
-				and hit.Instance == d.part
-			then
-				chosen = d
-				best = score
+			if not d.part:GetAttribute("Depleted") then
+				local delta = d.part.Position - r.Position
+				local score = delta.Unit:Dot(dir.Unit)
+				local hit = sight(p, r.Position, delta)
+				if
+					delta.Magnitude <= reach
+					and score > best
+					and now >= (s.cooldowns[d.key] or 0)
+					and hit
+					and hit.Instance == d.part
+				then
+					chosen = d
+					best = score
+				end
 			end
 		end
 		if not chosen then
@@ -337,6 +339,11 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			return
 		end
 		local d = chosen
+		if d.part:GetAttribute("OneShotSource") then
+			d.part:SetAttribute("Depleted", true)
+			d.part.Transparency = 1
+			d.part.CanQuery = false
+		end
 		s.cooldowns[d.key] = now + d.regrow
 		s.generations[d.key] = (s.generations[d.key] or 0) + 1
 		Economy.claim(s.ledger, d.key .. ":" .. s.generations[d.key], d.kind, d.amount)
