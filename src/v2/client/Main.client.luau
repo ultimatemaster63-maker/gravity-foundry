@@ -110,6 +110,14 @@ local feedback = label(
 	16
 )
 feedback.TextXAlignment = Enum.TextXAlignment.Center
+for _, readout in { objective, resources, health, slots, feedback } do
+	readout.BackgroundColor3 = ink
+	readout.BackgroundTransparency = 0.12
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 10)
+	padding.PaddingRight = UDim.new(0, 10)
+	padding.Parent = readout
+end
 local reticle =
 	label("Reticle", gui, UDim2.fromOffset(24, 24), UDim2.new(0.5, -12, 0.5, -12), "+", 24)
 reticle.TextXAlignment = Enum.TextXAlignment.Center
@@ -337,7 +345,7 @@ remote.OnClientEvent:Connect(function(s)
 			"INDUCTION READY • Test your stronger launch against the sentry beyond the crane"
 	elseif s.hits == 0 then
 		objective.Text = if s.stored == 0
-			then "01 / Hold E at a metal seam to extract"
+			then "01 / Damaged winch left of spawn • Aim at the copper coupling and hold E"
 			else "02 / Aim at the amber target and click to launch"
 	elseif s.salvage < 50 then
 		objective.Text = "03 / Earn Salvage • "
@@ -368,7 +376,7 @@ end)
 local clock = 0
 RunService.RenderStepped:Connect(function(dt)
 	clock += dt
-	if held and not open and clock > 0.85 then
+	if held and not open and clock > (if state and state.equipped == 2 then 0.65 else 0.85) then
 		clock = 0
 		remote:FireServer("pull", aim())
 	end
