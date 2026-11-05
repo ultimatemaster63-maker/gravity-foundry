@@ -126,5 +126,67 @@ function Dressing.build(part: any)
 	text.TextColor3 = Color3.fromRGB(215, 211, 199)
 	text.Text = "BQ / 01   MAINTENANCE"
 	text.Parent = gui
+	-- A fabricated service canopy frames the Forge without closing its approach.
+	for _, x in { -31, -9 } do
+		part("Canopy front column", Vector3.new(0.7, 11, 0.7), CFrame.new(x, 5, 4), steel)
+		for _, z in { 4, 20 } do
+			local foot = decor(
+				"Cast column shoe",
+				Vector3.new(1.6, 0.5, 1.6),
+				CFrame.new(x, -0.15, z),
+				orange
+			)
+			foot.Material = Enum.Material.DiamondPlate
+		end
+	end
+	for _, z in { 4, 12, 20 } do
+		for _, side in { -1, 1 } do
+			local pitch = side * math.rad(12)
+			decor(
+				"Pitched canopy rib",
+				Vector3.new(11.7, 0.5, 0.65),
+				CFrame.new(-20 + side * 5.7, 12, z) * CFrame.Angles(0, 0, -pitch),
+				steel
+			)
+		end
+	end
+	for _, side in { -1, 1 } do
+		decor(
+			"Folded canopy skin",
+			Vector3.new(11.8, 0.2, 17),
+			CFrame.new(-20 + side * 5.7, 12.25, 12) * CFrame.Angles(0, 0, -side * math.rad(12)),
+			ceramic
+		)
+	end
+	decor("Copper ridge flashing", Vector3.new(0.8, 0.3, 17.4), CFrame.new(-20, 13.5, 12), copper)
+	local function pipe(a: Vector3, b: Vector3)
+		decor(
+			"Insulated coolant run",
+			Vector3.new((b - a).Magnitude, 0.55, 0.55),
+			CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0),
+			copper
+		).Shape =
+			Enum.PartType.Cylinder
+		decor("Cast pipe elbow", Vector3.new(0.7, 0.7, 0.7), CFrame.new(b), steel).Shape =
+			Enum.PartType.Ball
+	end
+	pipe(Vector3.new(-29, 1, 18.8), Vector3.new(-29, 7, 18.8))
+	pipe(Vector3.new(-29, 7, 18.8), Vector3.new(-12, 7, 18.8))
+	pipe(Vector3.new(-12, 7, 18.8), Vector3.new(-12, 2, 18.8))
+	for _, x in { -27, -13 } do
+		local fixture =
+			decor("Task light housing", Vector3.new(2.7, 0.3, 0.8), CFrame.new(x, 10.8, 9), steel)
+		local lens = decor(
+			"Task light diffuser",
+			Vector3.new(2.4, 0.08, 0.65),
+			fixture.CFrame * CFrame.new(0, -0.2, 0),
+			Color3.fromRGB(230, 219, 194),
+			Enum.Material.Neon
+		)
+		local light = Instance.new("PointLight")
+		light.Color = lens.Color
+		light.Range, light.Brightness = 13, 0.6
+		light.Parent = lens
+	end
 end
 return Dressing
