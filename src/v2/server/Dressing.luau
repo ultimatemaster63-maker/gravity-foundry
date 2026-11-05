@@ -173,6 +173,44 @@ function Dressing.build(part: any)
 	pipe(Vector3.new(-29, 1, 18.8), Vector3.new(-29, 7, 18.8))
 	pipe(Vector3.new(-29, 7, 18.8), Vector3.new(-12, 7, 18.8))
 	pipe(Vector3.new(-12, 7, 18.8), Vector3.new(-12, 2, 18.8))
+	-- The damaged winch uses exposed bearings and a broken feed line to explain
+	-- the removable coupling. Decorative pieces do not obstruct aiming.
+	for _, side in { -1, 1 } do
+		local bearing = decor(
+			"Winch bearing",
+			Vector3.new(0.4, 2, 2),
+			CFrame.new(-7 + side * 1.35, 3.9, 5),
+			steel
+		)
+		bearing.Shape = Enum.PartType.Cylinder
+		decor(
+			"Bearing collar",
+			Vector3.new(0.2, 1.55, 1.55),
+			CFrame.new(-7 + side * 1.58, 3.9, 5),
+			copper
+		).Shape =
+			Enum.PartType.Cylinder
+	end
+	for _, z in { 4.2, 5.8 } do
+		decor("Winch base rail", Vector3.new(5.4, 0.2, 0.25), CFrame.new(-7, 0.65, z), copper)
+	end
+	pipe(Vector3.new(-9.8, 2.6, 5), Vector3.new(-10.8, 2.6, 5))
+	pipe(Vector3.new(-10.8, 2.6, 5), Vector3.new(-10.8, 1.3, 4.3))
+	local face = decor(
+		"Winch service plate",
+		Vector3.new(2.2, 1.15, 0.12),
+		CFrame.new(-7, 1.8, 6.57),
+		ceramic
+	)
+	face.Material = Enum.Material.DiamondPlate
+	for _, x in { -7.8, -6.2 } do
+		decor(
+			"Service plate latch",
+			Vector3.new(0.25, 0.55, 0.18),
+			CFrame.new(x, 1.8, 6.66),
+			copper
+		)
+	end
 	for _, x in { -27, -13 } do
 		local fixture =
 			decor("Task light housing", Vector3.new(2.7, 0.3, 0.8), CFrame.new(x, 10.8, 9), steel)
