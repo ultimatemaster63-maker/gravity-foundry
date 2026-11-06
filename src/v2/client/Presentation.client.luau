@@ -111,6 +111,39 @@ remote.OnClientEvent:Connect(function(event)
 	end
 	if event.kind == "impact" then
 		impact(event.position, event.hit)
+		if event.damage and #effects:GetChildren() < 24 then
+			local anchor = Instance.new("Part")
+			anchor.Name, anchor.Size, anchor.Position =
+				"Confirmed damage", Vector3.one * 0.1, event.position
+			anchor.Transparency = 1
+			anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch =
+				true, false, false, false
+			anchor.Parent = effects
+			local gui = Instance.new("BillboardGui")
+			gui.Size, gui.AlwaysOnTop, gui.MaxDistance = UDim2.fromOffset(100, 40), false, 80
+			gui.Parent = anchor
+			local text = Instance.new("TextLabel")
+			text.Size, text.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+			text.Font, text.TextSize = Enum.Font.BuilderSansBold, 28
+			text.Text, text.TextColor3, text.TextStrokeTransparency =
+				"-" .. event.damage, Color3.fromRGB(244, 190, 87), 0.2
+			text.Parent = gui
+			game:GetService("TweenService")
+				:Create(
+					anchor,
+					TweenInfo.new(0.7),
+					{ Position = event.position + Vector3.new(0, 2, 0) }
+				)
+				:Play()
+			game:GetService("TweenService")
+				:Create(
+					text,
+					TweenInfo.new(0.7),
+					{ TextTransparency = 1, TextStrokeTransparency = 1 }
+				)
+				:Play()
+			Debris:AddItem(anchor, 0.75)
+		end
 		return
 	end
 	local p = event.actor

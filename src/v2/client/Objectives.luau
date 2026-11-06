@@ -8,15 +8,31 @@ function Objectives.describe(
 	inFlight: boolean?
 ): (number, string, string, string)
 	if s.owned then
+		if s.equipped ~= 2 and s.kills == 0 then
+			return 7,
+				"FIT INDUCTION",
+				"Induction is owned. Press B at the Forge and equip it before approaching the Sentry.",
+				"Forge bench"
+		end
 		if s.kills > 0 then
+			if s.droneUnlocked and (s.droneCollections or 0) < 3 then
+				return 8,
+					"CALIBRATE SCAVENGER",
+					"Recover nearby scrap with your drone: "
+						.. (s.droneCollections or 0)
+						.. " / 3. V deploys it. Calibration improves reach and recovery speed.",
+					"Metal deposit"
+			end
 			return 8,
 				"QUAY SECURED",
-				"Induction unlocked. Refit at the Forge or challenge the returning Sentry.",
-				"Forge bench"
+				if s.droneUnlocked
+					then "Scavenger recovered! V deploys or recalls it. Nearby scrap earns +5 Salvage; it pauses in combat."
+					else "Induction unlocked. Refit at the Forge or challenge the returning Sentry.",
+				"Metal deposit"
 		end
 		return 8,
 			"TEST YOUR UPGRADE",
-			"Load metal, then launch at the Inspection Sentry. Induction deals twice the damage.",
+			"Load metal, dodge the amber lock, then hit the Sentry. Victory earns 20 Salvage and recovers a Scavenger Drone.",
 			"Sentry hull"
 	elseif s.hits > 0 then
 		if s.ferrite < 6 then
@@ -63,12 +79,14 @@ function Objectives.describe(
 	elseif aimed then
 		return 2,
 			"HOLD E TO EXTRACT",
-			"Keep the copper coupling in your sights. Fresh metal earns Salvage and loads your field rail.",
-			"Exposed drive coupling"
+			"Keep recoverable metal in your sights. Fresh metal earns Salvage and loads your field rail.",
+			if s.introRecovered then "Metal deposit" else "Exposed drive coupling"
 	end
 	return 1,
 		"FIND RECOVERABLE METAL",
-		"The damaged winch is left of spawn. Aim at its exposed copper drive coupling.",
-		"Exposed drive coupling"
+		if s.introRecovered
+			then "The winch coupling was recovered. Follow the marker to another copper scrap source and hold E."
+			else "The damaged winch is left of spawn. Aim at its exposed copper drive coupling.",
+		if s.introRecovered then "Metal deposit" else "Exposed drive coupling"
 end
 return Objectives

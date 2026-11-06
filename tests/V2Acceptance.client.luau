@@ -103,6 +103,12 @@ local ok, err = pcall(function()
 	move(Vector3.new(0, 4, 10))
 	pull("Metal deposit 2")
 	check(latest.stored == 4, "Induction stores four distinct pieces")
+	for _ = 1, 5 do
+		remote:FireServer("launch", Vector3.new(0, 20, 80))
+	end
+	task.wait(1)
+	request("state")
+	check(latest.stored == 3, "rapid launch burst consumes only one field slot")
 	move(Vector3.new(15, 4, -20))
 	task.wait(6)
 	local hum = (p.Character :: Model):FindFirstChildOfClass("Humanoid")
@@ -116,7 +122,10 @@ local ok, err = pcall(function()
 	local ui = p.PlayerGui:FindFirstChild("BreakerQuayHUD")
 	check(ui ~= nil, "new HUD exists")
 	if ui then
-		check(ui.ObjectiveTracker.Heading.Text == "QUAY SECURED", "onboarding reaches completion")
+		check(
+			ui.ObjectiveTracker.Heading.Text == "CALIBRATE SCAVENGER",
+			"victory reveals companion calibration goal"
+		)
 		check(
 			ui.ResourceLedger.Salvage.Text == tostring(latest.salvage),
 			"HUD shows confirmed Salvage"
@@ -126,6 +135,91 @@ local ok, err = pcall(function()
 			"HUD tracks storage"
 		)
 	end
+	check(
+		latest.droneUnlocked and latest.droneActive,
+		"first Sentry victory unlocks and deploys Scavenger"
+	)
+	local collections = latest.droneCollections
+	task.wait(2)
+	request("state")
+	check(latest.droneCollections == collections, "Scavenger pauses collection in combat zone")
+	local seam = world:FindFirstChild("Metal deposit 3") :: BasePart
+	move(seam.Position + Vector3.new(0, 2.7, 6))
+	task.wait(2)
+	request("state")
+	check(latest.droneCollections == collections + 1, "Scavenger collects nearby visible scrap")
+	local balance = latest.salvage
+	pull("Metal deposit 3")
+	check(latest.salvage == balance, "drone and manual extraction share depletion cooldown")
+	move(Vector3.new(7, 4, 10))
+	task.wait(9)
+	request("state")
+	check(
+		latest.droneCollections == collections + 2,
+		"Scavenger observes recovery interval at second source"
+	)
+	move(seam.Position + Vector3.new(0, 2.7, 6))
+	local calibrationDeadline = os.clock() + 22
+	repeat
+		task.wait(0.5)
+		remote:FireServer("state")
+	until latest.droneCollections >= 3 or os.clock() > calibrationDeadline
+	check(
+		latest.droneCollections == 3 and latest.droneReach == 10,
+		"three recoveries calibrate companion reach"
+	)
+	check(latest.enemyHP == 72, "Sentry respawns with full health")
+	task.wait(0.2) -- Let the next rendered frame consume the confirmed calibration state.
+	check(
+		ui.ObjectiveTracker.Heading.Text == "QUAY SECURED",
+		"calibration completes first-session objective"
+	)
+	request("drone")
+	check(not latest.droneActive, "Scavenger can be recalled")
+	local function droneCount(): number
+		local count = 0
+		for _, v in world:GetChildren() do
+			if v.Name == "Scavenger Drone" and v:GetAttribute("Owner") == p.UserId then
+				count += 1
+				for _, part in v:GetDescendants() do
+					if part:IsA("BasePart") then
+						check(
+							part.Anchored
+								and not part.CanCollide
+								and not part.CanQuery
+								and not part.CanTouch,
+							"safe companion part"
+						)
+					end
+				end
+			end
+		end
+		return count
+	end
+	check(droneCount() == 0, "recall removes companion geometry")
+	request("drone")
+	check(droneCount() == 1, "deployment creates exactly one companion")
+	local oldCharacter = p.Character :: Model
+	(oldCharacter:FindFirstChildOfClass("Humanoid") :: Humanoid).Health = 0
+	task.wait(0.5)
+	check(droneCount() == 0, "death removes companion immediately")
+	local deadline = os.clock() + 12
+	repeat
+		task.wait(0.2)
+	until (
+			p.Character ~= oldCharacter
+			and p.Character
+			and p.Character:FindFirstChild("HumanoidRootPart")
+		) or os.clock() > deadline
+	check(p.Character ~= oldCharacter, "player respawns")
+	task.wait(1)
+	request("state")
+	check(
+		latest.owned and latest.droneUnlocked and latest.equipped == 2 and latest.stored == 0,
+		"respawn retains unlocks and clears ammunition"
+	)
+	check(droneCount() == 1, "respawn restores one active companion")
+	request("drone")
 	print("V2 ACCEPTANCE COMPLETE", passed)
 	workspace:SetAttribute("V2AcceptancePassed", passed)
 end)

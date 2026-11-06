@@ -155,6 +155,23 @@ local forgeButton = UI.button(
 	"B  /  FORGE",
 	sendForge
 )
+local droneButton = UI.button(
+	"DroneButton",
+	gui,
+	UDim2.fromOffset(210, 40),
+	UDim2.new(1, -234, 1, -122),
+	"V / SCAVENGER",
+	function()
+		remote:FireServer("drone")
+	end
+)
+droneButton.Visible = false
+CAS:BindAction("V2Scavenger", function(_, input)
+	if input == Enum.UserInputState.Begin then
+		remote:FireServer("drone")
+	end
+	return Enum.ContextActionResult.Sink
+end, false, Enum.KeyCode.V, Enum.KeyCode.DPadUp)
 local shade = UI.frame("MenuShade", gui, UDim2.fromScale(1, 1), UDim2.new())
 shade.BackgroundTransparency, shade.Visible = 0.35, false
 local forge = UI.frame("Forge", shade, UDim2.fromOffset(840, 496), UDim2.fromScale(0.5, 0.5))
@@ -435,6 +452,8 @@ remote.OnClientEvent:Connect(function(s)
 	context.Visible = not open
 	reticle.Visible = not open
 	forgeButton.Visible = not open
+	droneButton.Visible = not open and s.droneUnlocked == true
+	droneButton.Text = if s.droneActive then "V / RECALL SCAVENGER" else "V / DEPLOY SCAVENGER"
 	if open then
 		held = false
 		UIS.MouseBehavior = Enum.MouseBehavior.Default
@@ -563,8 +582,11 @@ RunService.RenderStepped:Connect(function(dt)
 			aimed = true
 			local r = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local distance = if r then (r.Position - p.Position).Magnitude else 999
-			context.Text = if state.depleted[key] or p:GetAttribute("Depleted")
-				then "SOURCE DEPLETED / find another"
+			context.Text = if p:GetAttribute("Depleted")
+				then "COUPLING RECOVERED / find another source"
+				elseif state.depleted[key] then "SOURCE COOLING / " .. math.ceil(
+					state.depleted[key]
+				) .. "s"
 				elseif distance > state.reach then "MOVE CLOSER / "
 					.. math.ceil(distance)
 					.. " studs"

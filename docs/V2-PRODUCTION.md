@@ -2,6 +2,14 @@
 
 Canonical playable file: `build/GravityFoundryV2.rbxlx`.
 
+## Early progression and Scavenger — 7 November 2026
+
+The first Sentry victory now unlocks and deploys one Scavenger Drone. V, D-pad Up, or the HUD button recalls/deploys it. It recovers visible, ready scrap within eight studs, at most once per eight seconds; it does not mine Ferrite, consume the introductory coupling, add ammunition, or collect in the combat zone or Forge menu. Claims share manual extraction's server-owned cooldown and generation ledger. Three recoveries calibrate ten-stud reach and a six-second cycle. The companion follows at 20 Hz, stays off the camera centre, and is removed on death, recall or disconnect; unlocks survive the existing session's respawn flow.
+
+Sentry attacks now show a ground warning, charge light and status label. Hits show confirmed damage, and defeat collapses over a longer interval. Objectives explain the drone reward and calibration, guide an owned-but-unequipped Induction frame back to the Forge, and fall back to another scrap source if the shared introductory coupling was taken. Resource feedback shows cooldown seconds.
+
+Use `powershell -File scripts/build-v2-visual.ps1 -StudioAcceptance` to temporarily include the optional progression runner in the canonical build, then open it in Studio and Play. Rebuild without the flag for delivery. The final runner passed 64 checks covering the recipe, equipment statistics/switching, capacity, rapid launches, Sentry damage/rewards/respawn, companion collection/calibration/shared depletion, recall and death/respawn cleanup. Actual player-input inspection also covered V deployment, movement and jumping with the companion. A separate two-client local-server test verified independent extraction balances, shared-coupling objective fallback, launch isolation, replicated ammunition state, locked-drone rejection and disconnect cleanup. Multiplayer companion/combat stress and persistent cross-session saving are not established by these checks. Extended command-line Luau tools remain absent. The delivery build excludes the acceptance runner.
+
 ## Atlas V4 integration and follow-up pass
 
 Atlas V4 now replaces the old showcase in the tracked scene: 115 anchored, noncolliding, non-queryable meshes, seven material colours recovered from the existing GLB, and a lowered plaque. Native import used Upload to Roblox disabled. The rebuilt canonical file was reopened and played successfully; V4 and its colours persisted. Earlier Blender assets remain intact.

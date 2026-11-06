@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Economy = require(script.Parent.Economy)
+local Scavenger = require(script.Parent.Scavenger)
 local Gear = require(game.ReplicatedStorage.GravityFoundryShared.Gear)
 local Motion = require(game.ReplicatedStorage.GravityFoundryShared.Motion)
 local motion = Instance.new("RemoteEvent")
@@ -100,6 +101,19 @@ local hull =
 enemy.PrimaryPart = hull
 local eye = enemyPart("Sentry optic", Vector3.new(1.8, 0.6, 0.2), Vector3.new(0, 0.2, 1.35), jade)
 eye.Material = Enum.Material.Neon
+local attackLight = Instance.new("PointLight")
+attackLight.Color, attackLight.Range, attackLight.Brightness = Color3.fromRGB(240, 174, 73), 9, 0
+attackLight.Parent = eye
+local statusGui = Instance.new("BillboardGui")
+statusGui.Name, statusGui.Size, statusGui.StudsOffset =
+	"SentryStatus", UDim2.fromOffset(220, 44), Vector3.new(0, 3.3, 0)
+statusGui.MaxDistance, statusGui.AlwaysOnTop = 44, false
+statusGui.Parent = hull
+local statusText = Instance.new("TextLabel")
+statusText.Size, statusText.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+statusText.Font, statusText.TextSize = Enum.Font.BuilderSansBold, 16
+statusText.TextColor3, statusText.TextStrokeTransparency = cream, 0.4
+statusText.Parent = statusGui
 for _, side in { -1, 1 } do
 	enemyPart(
 		"Laminated shoulder",
@@ -206,6 +220,8 @@ local function sync(p: Player, message: string?)
 	p:SetAttribute("V2Ferrite", s.ledger.ferrite)
 	p:SetAttribute("V2Stored", #s.held)
 	p:SetAttribute("V2Equipment", s.equipped)
+	p:SetAttribute("V2DroneUnlocked", s.droneUnlocked)
+	p:SetAttribute("V2DroneActive", s.droneActive)
 	local depleted = {}
 	for key, ready in s.cooldowns do
 		if ready > os.clock() then
@@ -227,6 +243,11 @@ local function sync(p: Player, message: string?)
 		enemyHP = enemyHP,
 		depleted = depleted,
 		message = message,
+		droneUnlocked = s.droneUnlocked,
+		droneActive = s.droneActive,
+		droneCollections = s.droneCollections,
+		droneReach = if s.droneCollections >= 3 then 10 else 8,
+		introRecovered = arena.deposits[1]:GetAttribute("Depleted") == true,
 	})
 end
 local function equip(p: Player)
@@ -269,11 +290,19 @@ local function join(p: Player)
 		kills = 0,
 		serial = 0,
 		equipped = 1,
+		droneUnlocked = false,
+		droneActive = false,
+		droneCollections = 0,
+		droneNext = 0,
+		lastDroneToggle = -1,
+		drone = nil,
 		forge = false,
 	}
 	states[p] = s
 	local function character(c: Model)
 		clear(s)
+		Scavenger.destroy(s.drone)
+		s.drone = nil
 		s.forge = false
 		c:WaitForChild("HumanoidRootPart")
 		c:WaitForChild("RightHand", 15)
@@ -298,6 +327,7 @@ end
 Players.PlayerRemoving:Connect(function(p)
 	if states[p] then
 		clear(states[p])
+		Scavenger.destroy(states[p].drone)
 	end
 	states[p] = nil
 	participants[p] = nil
@@ -334,6 +364,28 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 	if action == "close" then
 		s.forge = false
 		sync(p)
+		return
+	end
+	if action == "drone" then
+		if now - s.lastDroneToggle < 0.25 then
+			return
+		end
+		s.lastDroneToggle = now
+		if not s.droneUnlocked then
+			sync(p, "Defeat the Inspection Sentry to recover a Scavenger Drone")
+			return
+		end
+		s.droneActive = not s.droneActive
+		if not s.droneActive then
+			Scavenger.destroy(s.drone)
+			s.drone = nil
+		end
+		sync(
+			p,
+			if s.droneActive
+				then "Scavenger deployed • nearby scrap only • pauses in combat"
+				else "Scavenger recalled"
+		)
 		return
 	end
 	if action == "forge" then
@@ -507,6 +559,11 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			motion:FireAllClients({
 				kind = "impact",
 				position = destination,
+				damage = if hit
+						and hit.Instance:IsDescendantOf(enemy)
+						and enemyHP > 0
+					then math.min(damage, enemyHP)
+					else nil,
 				hit = hit ~= nil
 					and (
 						hit.Instance == arena.target
@@ -535,7 +592,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 				if enemyHP == 0 then
 					defeatedAt = os.clock()
 					respawnAt = os.clock() + 15
-					task.delay(0.42, function()
+					task.delay(1.1, function()
 						if enemyHP == 0 then
 							for _, v in enemy:GetChildren() do
 								if v:IsA("BasePart") then
@@ -550,7 +607,17 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 						if cs then
 							Economy.claim(cs.ledger, "sentry:" .. enemyGeneration, "salvage", 20)
 							cs.kills += 1
-							sync(contributor, "Inspection Sentry defeated • +20 Salvage")
+							local unlocked = not cs.droneUnlocked
+							cs.droneUnlocked = true
+							if unlocked then
+								cs.droneActive = true
+							end
+							sync(
+								contributor,
+								if unlocked
+									then "Sentry defeated • +20 Salvage • Scavenger unlocked / V to recall"
+									else "Inspection Sentry defeated • +20 Salvage"
+							)
 						end
 					end
 					participants = {}
@@ -565,6 +632,52 @@ RunService.Heartbeat:Connect(function(dt)
 	for p, s in states do
 		local r = root(p)
 		if r then
+			if s.droneActive then
+				if not s.drone then
+					s.drone =
+						Scavenger.create(world, p.UserId, r.CFrame * CFrame.new(-3.5, 1.6, -1.2))
+				end
+				Scavenger.step(s.drone, r, dt, now)
+				if now >= s.droneNext and not s.forge and r.Position.Z > -16 then
+					s.droneNext = now + 1
+					for _, d in deposits do
+						if
+							d.kind == "salvage"
+							and not d.part:GetAttribute("OneShotSource")
+							and now >= (s.cooldowns[d.key] or 0)
+						then
+							local delta = d.part.Position - r.Position
+							local hit = if delta.Magnitude
+									<= (if s.droneCollections >= 3 then 10 else 8)
+								then sight(p, r.Position, delta)
+								else nil
+							if hit and hit.Instance == d.part then
+								s.cooldowns[d.key] = now + d.regrow
+								s.generations[d.key] = (s.generations[d.key] or 0) + 1
+								if
+									Economy.claim(
+										s.ledger,
+										d.key .. ":" .. s.generations[d.key],
+										"salvage",
+										d.amount
+									)
+								then
+									s.droneCollections += 1
+									Scavenger.collect(s.drone, d.part, now)
+									s.droneNext = now + (if s.droneCollections >= 3 then 6 else 8)
+									sync(
+										p,
+										if s.droneCollections == 3
+											then "Scavenger calibrated • 10-stud reach • 6-second cycle"
+											else "Scavenger recovered +5 Salvage • seam cooling down"
+									)
+								end
+								break
+							end
+						end
+					end
+				end
+			end
 			if s.forge and not nearForge(p) then
 				s.forge = false
 				sync(p)
@@ -599,9 +712,15 @@ RunService.Heartbeat:Connect(function(dt)
 					metal.CFrame = metal.CFrame:Lerp(desired, 1 - math.exp(-14 * dt))
 				end
 			end
-		elseif #s.held > 0 then
-			clear(s)
-			sync(p)
+		else
+			if s.drone then
+				Scavenger.destroy(s.drone)
+				s.drone = nil
+			end
+			if #s.held > 0 then
+				clear(s)
+				sync(p)
+			end
 		end
 	end
 	if enemyHP == 0 and now >= respawnAt then
@@ -629,7 +748,19 @@ RunService.Heartbeat:Connect(function(dt)
 	local kick = math.exp(-math.max(0, now - enemyHitAt) * 14)
 		* math.sin((now - enemyHitAt) * 32)
 		* 0.2
-	local fall = if enemyHP == 0 then math.clamp((now - defeatedAt) / 0.42, 0, 1) else 0
+	local fall = if enemyHP == 0 then math.clamp((now - defeatedAt) / 0.9, 0, 1) else 0
+	statusGui.Enabled = enemyHP > 0 or now - defeatedAt < 1.1
+	statusText.Text = if enemyHP == 0
+		then "DISABLED / +20 SALVAGE"
+		elseif now < aimUntil - 0.7 then "LOCKED / MOVE TO EVADE"
+		else "INSPECTION SENTRY / " .. enemyHP .. " HP"
+	statusText.TextColor3 = if now < aimUntil then Color3.fromRGB(240, 174, 73) else cream
+	attackLight.Brightness = if enemyHP > 0 and now < aimUntil - 0.7 then charge * 2 else 0
+	eye.Color = if enemyHP == 0
+		then steel
+		elseif now - enemyHitAt < 0.18 then Color3.fromRGB(255, 225, 175)
+		elseif now < aimUntil - 0.7 then Color3.fromRGB(240, 174, 73)
+		else jade
 	enemy:PivotTo(
 		CFrame.new(pos - Vector3.new(0, fall * 1.5, 0))
 			* CFrame.Angles(
@@ -678,9 +809,20 @@ RunService.Heartbeat:Connect(function(dt)
 			line.CanCollide = false
 			line.CanQuery = false
 			line.CanTouch = false
+			local warning = part(
+				"Sentry impact warning",
+				Vector3.new(0.06, 6, 6),
+				CFrame.new(locked.X, -0.38, locked.Z) * CFrame.Angles(0, 0, math.pi / 2),
+				Color3.fromRGB(225, 160, 65),
+				Enum.Material.Neon
+			)
+			warning.Shape, warning.Transparency = Enum.PartType.Cylinder, 0.65
+			warning.CanCollide, warning.CanQuery, warning.CanTouch = false, false, false
+			TweenService:Create(warning, TweenInfo.new(1), { Transparency = 0.9 }):Play()
 			sync(victim, "Sentry aiming — step aside or use cover")
 			task.delay(1, function()
 				line:Destroy()
+				warning:Destroy()
 				if enemyHP <= 0 then
 					return
 				end

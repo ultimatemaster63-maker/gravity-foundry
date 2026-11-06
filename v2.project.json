@@ -31,6 +31,9 @@
         },
         "Dressing": {
           "$path": "src/v2/server/Dressing.luau"
+        },
+        "Scavenger": {
+          "$path": "src/v2/server/Scavenger.luau"
         }
       }
     },
