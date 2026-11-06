@@ -211,6 +211,71 @@ function Dressing.build(part: any)
 			copper
 		)
 	end
+	-- Repair bay details are positioned relative to the existing forge bench.
+	local bench = CFrame.new(-19, 1.4, 9)
+	local function bay(
+		name: string,
+		size: Vector3,
+		offset: CFrame,
+		color: Color3,
+		material: Enum.Material?
+	): Part
+		return decor(name, size, bench * offset, color, material)
+	end
+	-- A raised rear service deck and rail frame the bench while leaving its front open.
+	bay(
+		"Rear service platform",
+		Vector3.new(16, 0.35, 2.5),
+		CFrame.new(0, 5.8, 9),
+		steel,
+		Enum.Material.DiamondPlate
+	)
+	for _, x in { -7, 0, 7 } do
+		bay("Platform rail post", Vector3.new(0.2, 2, 0.2), CFrame.new(x, 6.9, 7.8), copper)
+	end
+	bay("Platform handrail", Vector3.new(14.2, 0.2, 0.2), CFrame.new(0, 7.9, 7.8), steel)
+	for _, x in { -7, 7 } do
+		bay(
+			"Platform diagonal bracket",
+			Vector3.new(0.35, 4, 0.35),
+			CFrame.new(x, 4.1, 8.5) * CFrame.Angles(math.rad(25), 0, 0),
+			steel
+		)
+	end
+	-- A broken compressor and open service panel suggest an interrupted repair.
+	local compressor = bay(
+		"Abandoned compressor",
+		Vector3.new(2.4, 3, 2.4),
+		CFrame.new(8, 0.4, 7),
+		steel,
+		Enum.Material.CorrodedMetal
+	)
+	compressor.Shape = Enum.PartType.Cylinder
+	bay("Compressor base", Vector3.new(3, 0.3, 2.8), CFrame.new(8, -0.9, 7), copper)
+	bay(
+		"Open service panel",
+		Vector3.new(2.1, 1.5, 0.15),
+		CFrame.new(6.1, 0.5, 6.6) * CFrame.Angles(0, math.rad(35), math.rad(12)),
+		orange,
+		Enum.Material.CorrodedMetal
+	)
+	for _, y in { -0.1, 0.3, 0.7, 1.1 } do
+		bay("Compressor cooling fin", Vector3.new(2.7, 0.12, 0.35), CFrame.new(8, y, 5.75), copper)
+	end
+	pipe(Vector3.new(-27, 7.8, 18.5), Vector3.new(-27, 9.5, 18.5))
+	pipe(Vector3.new(-27, 9.5, 18.5), Vector3.new(-13, 9.5, 18.5))
+	for _, x in { -25, -20, -15 } do
+		decor("Overhead bus bracket", Vector3.new(0.25, 1, 1), CFrame.new(x, 9.6, 19), steel)
+	end
+	-- Ground-level guide strips remain non-queryable so magnetic targeting stays clear.
+	for _, z in { 5, 10, 15 } do
+		bay(
+			"Forge approach stripe",
+			Vector3.new(1.2, 0.04, 0.22),
+			CFrame.new(9, -1.82, z - 9),
+			orange
+		)
+	end
 	for _, x in { -27, -13 } do
 		local fixture =
 			decor("Task light housing", Vector3.new(2.7, 0.3, 0.8), CFrame.new(x, 10.8, 9), steel)
