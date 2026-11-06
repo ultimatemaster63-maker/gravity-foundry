@@ -1,0 +1,9 @@
+{
+  "name": "Tidemark Atlas",
+  "purpose": "Original aspirational magnetic load frame; not an obtainable tier",
+  "mesh_objects": 122,
+  "evaluated_triangles": 21080,
+  "editable_animation": "External_arm_deploy / 60 frames at 30fps",
+  "source_script": "create_tidemark.py",
+  "uploaded": false
+}
