@@ -211,6 +211,78 @@ function Dressing.build(part: any)
 			copper
 		)
 	end
+	-- Arrival gateway sits behind spawn and leaves the centre of the yard open.
+	for _, x in { -7, 7 } do
+		decor("Arrival portal upright", Vector3.new(0.8, 10, 0.8), CFrame.new(x, 4.5, 20), steel)
+		decor("Arrival portal foot", Vector3.new(2.2, 0.45, 2), CFrame.new(x, -0.2, 20), copper)
+	end
+	decor("Arrival portal header", Vector3.new(14.8, 1.1, 1.2), CFrame.new(0, 9.2, 20), steel)
+	decor("Arrival portal crown", Vector3.new(9, 0.22, 1.35), CFrame.new(0, 9.85, 20), orange)
+	for _, x in { -4, 4 } do
+		local guide = decor(
+			"Arrival guide light",
+			Vector3.new(2, 0.12, 0.3),
+			CFrame.new(x, 8.5, 19.3),
+			ceramic,
+			Enum.Material.Neon
+		)
+		local lamp = Instance.new("PointLight")
+		lamp.Color, lamp.Range, lamp.Brightness = Color3.fromRGB(203, 220, 204), 12, 0.5
+		lamp.Parent = guide
+	end
+	-- The scrap bed sits within an open-sided damaged freight cradle.
+	local cradle = CFrame.new(7, 0, 5)
+	for _, x in { -4.8, 4.8 } do
+		decor(
+			"Freight cradle upright",
+			Vector3.new(0.5, 5, 0.7),
+			cradle * CFrame.new(x, 2, -3.2),
+			steel
+		)
+		decor(
+			"Freight cradle foot",
+			Vector3.new(1.8, 0.4, 1.6),
+			cradle * CFrame.new(x, -0.15, -3.2),
+			copper
+		)
+	end
+	decor(
+		"Freight cradle beam",
+		Vector3.new(10, 0.65, 0.8),
+		cradle * CFrame.new(0, 4.6, -3.2),
+		orange
+	)
+	for _, x in { -3.2, 3.2 } do
+		decor(
+			"Freight broken retaining arm",
+			Vector3.new(0.4, 2.4, 0.4),
+			cradle * CFrame.new(x, 3.5, -2.8) * CFrame.Angles(0, 0, math.rad(x * 4)),
+			copper
+		)
+	end
+	-- High pipe bridge marks the transition toward the combat gantry.
+	for _, x in { -19, 19 } do
+		decor("Transit bridge upright", Vector3.new(0.7, 12, 0.8), CFrame.new(x, 5.5, -17), steel)
+		decor("Transit bridge base", Vector3.new(2, 0.45, 2), CFrame.new(x, -0.15, -17), copper)
+	end
+	decor("Transit bridge header", Vector3.new(38.7, 0.8, 1), CFrame.new(0, 11.2, -17), steel)
+	pipe(Vector3.new(-19, 10.1, -17), Vector3.new(19, 10.1, -17))
+	for _, x in { -12, 0, 12 } do
+		decor("Transit pipe hanger", Vector3.new(0.25, 1.2, 0.4), CFrame.new(x, 10.6, -17), copper)
+	end
+	-- Ferrite is set into a processing station with an open front for targeting.
+	for _, x in { 8, 16 } do
+		decor("Ferrite separator post", Vector3.new(0.5, 5.8, 0.7), CFrame.new(x, 2.4, -8), steel)
+	end
+	decor("Ferrite separator beam", Vector3.new(8.5, 0.7, 0.8), CFrame.new(12, 5.1, -8), orange)
+	for _, x in { 9, 12, 15 } do
+		decor(
+			"Separator feed tooth",
+			Vector3.new(0.35, 1.2, 0.35),
+			CFrame.new(x, 4.2, -7.8),
+			copper
+		)
+	end
 	-- Repair bay details are positioned relative to the existing forge bench.
 	local bench = CFrame.new(-19, 1.4, 9)
 	local function bay(
