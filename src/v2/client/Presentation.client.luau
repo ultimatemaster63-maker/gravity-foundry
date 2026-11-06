@@ -51,6 +51,12 @@ local function rig(p: Player): any
 		pose = CFrame.identity,
 		bend = CFrame.identity,
 	}
+	local glow = Instance.new("Highlight")
+	glow.Name, glow.Adornee, glow.Enabled = "Active magnetic housing", gear, false
+	glow.FillColor, glow.OutlineColor = jade, Color3.fromRGB(205, 255, 235)
+	glow.FillTransparency, glow.OutlineTransparency = 0.72, 0.05
+	glow.DepthMode, glow.Parent = Enum.HighlightDepthMode.Occluded, gear
+	r.glow = glow
 	for _, d in gear:GetDescendants() do
 		if joint(d) and d:GetAttribute("Mechanism") then
 			table.insert(r.joints, d)
@@ -281,6 +287,10 @@ RunService.PreSimulation:Connect(function(dt)
 					animations[p] = nil
 				end
 			end
+			if p == Players.LocalPlayer and p:GetAttribute("V2PullActive") then
+				energy = math.max(energy, 0.8)
+				shoulder = math.max(shoulder, 45)
+			end
 			local yaw = 0
 			if a and typeof(a.target) == "Vector3" then
 				local torso = r.shoulder.Part0
@@ -303,12 +313,13 @@ RunService.PreSimulation:Connect(function(dt)
 				j.Transform = CFrame.new(0, (j:GetAttribute("Stroke") or 0.12) * energy, 0)
 			end
 			for _, coil in r.coils do
-				coil.part.Color = coil.color:Lerp(jade, energy * 0.5)
+				coil.part.Color = coil.color:Lerp(jade, energy * 0.9)
 				coil.part.Material = if energy > 0.35 then Enum.Material.Neon else coil.material
 			end
 			if r.light then
-				r.light.Brightness = energy * (if a and a.tier == 2 then 2 else 0.8)
+				r.light.Brightness, r.light.Range = energy * 4, 7
 			end
+			r.glow.Enabled = energy > 0.15
 			r.gear:SetAttribute("AnimationEnergy", energy)
 		end
 	end

@@ -47,6 +47,10 @@ prompt.Parent = forge
 local deposits: { any } = {}
 table.insert(
 	deposits,
+	{ part = arena.supply, key = "ammo:recycler", kind = "ammo", amount = 0, regrow = 3 }
+)
+table.insert(
+	deposits,
 	{ part = processing.source, key = "heavy:flywheel", kind = "salvage", amount = 5, regrow = 12 }
 )
 for i, p in arena.deposits do
@@ -83,7 +87,13 @@ for i = 1, 3 do
 end
 for _, d in deposits do
 	d.part:SetAttribute("NodeKey", d.key)
-	d.part:SetAttribute("Resource", if d.kind == "ferrite" then "Ferrite" else "Salvage")
+	d.part:SetAttribute(
+		"Resource",
+		if d.kind == "ferrite"
+			then "Ferrite"
+			elseif d.kind == "ammo" then "Ammunition"
+			else "Salvage"
+	)
 end
 local enemy = Instance.new("Model")
 enemy.Name = "Inspection Sentry"
@@ -217,7 +227,7 @@ local function nearForge(p: Player): boolean
 	local r = root(p)
 	return r ~= nil and (r.Position - forge.Position).Magnitude <= 12
 end
-local function sync(p: Player, message: string?)
+local function sync(p: Player, message: string?, reward: any?)
 	local s = states[p]
 	if not s then
 		return
@@ -242,6 +252,7 @@ local function sync(p: Player, message: string?)
 		end
 	end
 	remote:FireClient(p, {
+		reward = reward,
 		salvage = s.ledger.salvage,
 		ferrite = s.ledger.ferrite,
 		stored = #s.held,
@@ -369,18 +380,34 @@ processing.prompt.Triggered:Connect(function(p: Player)
 	if processing.active then
 		return
 	end
-	if not processing.released or s.kills == 0 then
-		sync(p, "Release the shear pin with heavy metal and disable the Sentry first")
+	if not processing.released then
+		sync(p, "Release the latch: heavy flywheel on the pin OR defeat the Sentry")
 		return
 	end
 	processing.start()
 	Economy.claim(s.ledger, "processing:access", "salvage", 15)
 	sync(p, "Processing access restored • +15 Salvage • lift online")
 end)
-local function sight(p: Player, origin: Vector3, direction: Vector3): RaycastResult?
+local function sight(
+	p: Player,
+	origin: Vector3,
+	direction: Vector3,
+	skipDepleted: boolean?
+): RaycastResult?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { p.Character }
+	local ignore: { Instance } = { p.Character :: Model }
+	if skipDepleted then
+		local s = states[p]
+		for _, d in deposits do
+			if
+				d.part:GetAttribute("Depleted") or (s and os.clock() < (s.cooldowns[d.key] or 0))
+			then
+				table.insert(ignore, d.part)
+			end
+		end
+	end
+	params.FilterDescendantsInstances = ignore
 	return workspace:Raycast(origin, direction, params)
 end
 remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
@@ -451,11 +478,11 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			equip(p)
 			sync(p, "Induction forged • 4 slots • 24-stud reach")
 		elseif aim == 1 or (aim == 2 and s.ledger.induction) then
-			s.equipped = aim
-			local capacity = stats(s)
-			while #s.held > capacity do
-				table.remove(s.held):Destroy()
+			if #s.held > (if aim == 2 then 4 else 2) then
+				sync(p, "Launch excess metal before switching • stored ammunition retained")
+				return
 			end
+			s.equipped = aim
 			equip(p)
 			sync(p, "Equipment fitted")
 		end
@@ -546,7 +573,9 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		end
 		s.cooldowns[d.key] = now + d.regrow
 		s.generations[d.key] = (s.generations[d.key] or 0) + 1
-		Economy.claim(s.ledger, d.key .. ":" .. s.generations[d.key], d.kind, d.amount)
+		if d.kind ~= "ammo" then
+			Economy.claim(s.ledger, d.key .. ":" .. s.generations[d.key], d.kind, d.amount)
+		end
 		local captured: BasePart? = nil
 		if #s.held < capacity then
 			local metal =
@@ -576,6 +605,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 				l.Parent = a
 			end
 			captured = metal
+			metal:SetAttribute("SourceKey", d.key)
 			metal:SetAttribute("CapturedAt", workspace:GetServerTimeNow())
 			s.captures[metal] = { time = now, origin = metal.CFrame }
 			table.insert(s.held, metal)
@@ -583,12 +613,12 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		animate(p, "pull", d.part.Position, captured, s.equipped)
 		sync(
 			p,
-			"+"
-				.. d.amount
-				.. " "
-				.. d.kind
-				.. " • "
-				.. (if #s.held == capacity then "field rail full" else "loaded")
+			if d.kind == "ammo"
+				then "Combat scrap loaded • ammunition only • recycler refills in 3s"
+				else "+" .. d.amount .. " " .. d.kind .. " • " .. (if #s.held
+						== capacity
+					then "field rail full"
+					else "loaded")
 		)
 	elseif action == "launch" then
 		if now - s.lastLaunch < 0.4 then
@@ -605,7 +635,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			return
 		end
 		local metal = table.remove(s.held, 1)
-		local hit = sight(p, origin, delta.Unit * 90)
+		local hit = sight(p, origin, delta.Unit * 90, true)
 		local destination = if hit then hit.Position else origin + delta.Unit * 90
 		s.captures[metal] = nil
 		animate(p, "launch", destination, metal, s.equipped)
@@ -653,7 +683,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 				sync(
 					p,
 					if released
-						then "Shear pin released • disable the Sentry, then press F at the lift"
+						then "Security bypassed • latch released • press F at the processing console"
 						else "Pin resists light metal • extract the heavy flywheel with Induction"
 				)
 			elseif hit and (hit.Instance == arena.target or hit.Instance == arena.targetCore) then
@@ -675,6 +705,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 				eye.Color = Color3.fromRGB(255, 225, 175)
 				sync(p, "Sentry hit • " .. damage .. " damage")
 				if enemyHP == 0 then
+					processing.hit(true)
 					defeatedAt = os.clock()
 					respawnAt = os.clock() + 15
 					task.delay(1.1, function()
@@ -722,7 +753,7 @@ RunService.Heartbeat:Connect(function(dt)
 					s.drone =
 						Scavenger.create(world, p.UserId, r.CFrame * CFrame.new(-3.5, 1.6, -1.2))
 				end
-				Scavenger.step(s.drone, r, dt, now)
+				Scavenger.step(s.drone, r, dt, now, r.Position.Z <= -16 or s.forge)
 				if now >= s.droneNext and not s.forge and r.Position.Z > -16 then
 					s.droneNext = now + 1
 					for _, d in deposits do
@@ -754,8 +785,9 @@ RunService.Heartbeat:Connect(function(dt)
 									sync(
 										p,
 										if s.droneCollections == 3
-											then "Scavenger calibrated • 10-stud reach • 6-second cycle"
-											else "Scavenger recovered +5 Salvage • seam cooling down"
+											then "Scavenger +5 SALVAGE • calibrated • currency, not ammunition"
+											else "Scavenger +5 SALVAGE • currency, not ammunition",
+										{ source = "Scavenger", amount = d.amount }
 									)
 								end
 								break
@@ -840,6 +872,7 @@ RunService.Heartbeat:Connect(function(dt)
 	statusGui.Enabled = enemyHP > 0 or now - defeatedAt < 1.1
 	statusText.Text = if enemyHP == 0
 		then "DISABLED / +20 SALVAGE"
+		elseif processing.released then "SECURITY BYPASSED / OPTIONAL TARGET"
 		elseif now < aimUntil - 0.7 then "LOCKED / MOVE TO EVADE"
 		else "INSPECTION SENTRY / " .. enemyHP .. " HP"
 	statusText.TextColor3 = if now < aimUntil then Color3.fromRGB(240, 174, 73) else cream
@@ -867,7 +900,12 @@ RunService.Heartbeat:Connect(function(dt)
 		local distance = 24
 		for p in states do
 			local r = root(p)
-			if r and r.Position.Z < -10 and (r.Position - hull.Position).Magnitude < distance then
+			if
+				r
+				and not processing.released
+				and r.Position.Z < -10
+				and (r.Position - hull.Position).Magnitude < distance
+			then
 				local params = RaycastParams.new()
 				params.FilterDescendantsInstances = { enemy }
 				local h = workspace:Raycast(hull.Position, r.Position - hull.Position, params)
@@ -911,7 +949,7 @@ RunService.Heartbeat:Connect(function(dt)
 			task.delay(1, function()
 				line:Destroy()
 				warning:Destroy()
-				if enemyHP <= 0 or os.clock() < staggerUntil then
+				if enemyHP <= 0 or processing.released or os.clock() < staggerUntil then
 					return
 				end
 				sentryFiredAt = os.clock()

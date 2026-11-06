@@ -28,7 +28,7 @@ local function move(pos: Vector3)
 	task.wait(0.4)
 end
 local function pull(name: string)
-	request("pull", (world:FindFirstChild(name) :: BasePart).Position)
+	request("pull", { node = (world:FindFirstChild(name) :: BasePart):GetAttribute("NodeKey") })
 end
 local function launch(pos: Vector3)
 	request("launch", pos)
@@ -72,24 +72,39 @@ local ok, err = pcall(function()
 	pull("Ferrite seam 2")
 	pull("Ferrite seam 3")
 	check(
+		latest.ferrite == 4 and latest.stored == 2 and not latest.depleted["ferrite:3"],
+		"full storage rejects Ferrite before source consumption"
+	)
+	for _ = 1, 8 do
+		remote:FireServer("pull", { node = "ferrite:3" })
+	end
+	task.wait(1)
+	request("state")
+	check(
+		latest.ferrite == 4 and latest.stored == 2 and not latest.depleted["ferrite:3"],
+		"rapid full-storage requests preserve stock and balances"
+	)
+	launch(Vector3.new(0, 4, -22.4))
+	pull("Ferrite seam 3")
+	check(
 		latest.ferrite == 6 and latest.stored == 2,
-		"three Ferrite claims and overflow compression"
+		"remaining Ferrite loads after freeing one slot"
 	)
 	local ferrite = latest.ferrite
 	pull("Ferrite seam 3")
 	check(latest.ferrite == ferrite, "depleted seams cannot duplicate credit")
 	launch(Vector3.new(0, 4, -22.4))
 	launch(Vector3.new(0, 4, -22.4))
-	check(latest.salvage == 50, "recipe earned through gameplay")
+	check(latest.salvage == 60, "recipe earned through gameplay")
 	move(Vector3.new(-19, 4, 14))
 	request("forge")
 	request("buy")
 	check(
-		latest.owned and latest.equipped == 2 and latest.salvage == 0 and latest.ferrite == 0,
+		latest.owned and latest.equipped == 2 and latest.salvage == 10 and latest.ferrite == 0,
 		"atomic recipe purchase and auto-equip"
 	)
 	request("buy")
-	check(latest.salvage == 0 and latest.ferrite == 0, "duplicate purchase does not deduct")
+	check(latest.salvage == 10 and latest.ferrite == 0, "duplicate purchase does not deduct")
 	request("equip", 1)
 	check(latest.capacity == 2 and latest.reach == 18, "owned Rusthand equips")
 	request("equip", 2)
@@ -106,12 +121,25 @@ local ok, err = pcall(function()
 	move(Vector3.new(0, 4, 10))
 	pull("Metal deposit 2")
 	check(latest.stored == 4, "Induction stores four distinct pieces")
+	move(Vector3.new(-19, 4, 14))
+	request("forge")
+	request("equip", 1)
+	check(
+		latest.stored == 4 and latest.equipped == 2,
+		"equipment downgrade cannot silently discard ammunition"
+	)
+	request("close")
+	move(Vector3.new(0, 4, 10))
 	for _ = 1, 5 do
 		remote:FireServer("launch", Vector3.new(0, 20, 80))
 	end
 	task.wait(1)
 	request("state")
 	check(latest.stored == 3, "rapid launch burst consumes only one field slot")
+	move(Vector3.new(18, 4, -13))
+	local pin = world:FindFirstChild("Shutter shear pin") :: BasePart
+	launch(pin.Position)
+	check(not latest.processingReleased, "reinforced pin resists light metal")
 	move(Vector3.new(15, 4, -20))
 	task.wait(6)
 	local hum = (p.Character :: Model):FindFirstChildOfClass("Humanoid")
@@ -119,21 +147,89 @@ local ok, err = pcall(function()
 		hum ~= nil and hum.Health < 100,
 		"sentry telegraph applies damage to a stationary character"
 	)
+	if script:GetAttribute("HeavyRoute") then
+		while latest.stored > 0 do
+			launch(Vector3.new(15, 30, 80))
+		end
+		move(Vector3.new(20, 4, -3))
+		p.CameraMode = Enum.CameraMode.Classic
+		p.CameraMinZoomDistance, p.CameraMaxZoomDistance = 12, 12
+		task.wait(0.5)
+		local focus = p.Character.HumanoidRootPart.Position + Vector3.new(0, 1.5, 0)
+		workspace.CurrentCamera.CFrame =
+			CFrame.lookAt(focus - (world["Heavy flywheel"].Position - focus).Unit * 12, focus)
+		workspace:SetAttribute("V2ManualHeavy", "extract")
+		local deadline = os.clock() + 90
+		repeat
+			task.wait(0.2)
+			remote:FireServer("state")
+		until latest.heavyStored == 1 or os.clock() > deadline
+		check(latest.heavyStored == 1, "actual player E extracts heavy stock in third person")
+		move(Vector3.new(18, 4, -13))
+		p.CameraMinZoomDistance, p.CameraMaxZoomDistance = 0.5, 128
+		p.CameraMode = Enum.CameraMode.LockFirstPerson
+		task.wait(0.5)
+		workspace.CurrentCamera.CFrame =
+			CFrame.lookAt(workspace.CurrentCamera.CFrame.Position, pin.Position)
+		workspace:SetAttribute("V2ManualHeavy", "launch")
+		deadline = os.clock() + 90
+		repeat
+			task.wait(0.2)
+			remote:FireServer("state")
+		until latest.processingReleased or os.clock() > deadline
+		check(
+			latest.processingReleased and latest.kills == 0,
+			"actual player shot bypasses security without a Sentry kill"
+		)
+		local old = p.Character :: Model
+		(old:FindFirstChildOfClass("Humanoid") :: Humanoid).Health = 0
+		repeat
+			task.wait(0.2)
+		until p.Character ~= old and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+		p.CameraMode = Enum.CameraMode.Classic
+		task.wait(1)
+		request("state")
+		check(
+			latest.processingReleased and latest.owned and latest.kills == 0,
+			"mechanical bypass survives death without combat credit"
+		)
+		move(Vector3.new(23, 4, -13))
+		workspace:SetAttribute("V2AcceptanceNeedsConsole", true)
+		deadline = os.clock() + 90
+		repeat
+			task.wait(0.2)
+			remote:FireServer("state")
+		until latest.processingActive or os.clock() > deadline
+		check(latest.processingActive, "respawned player completes bypass route with console F")
+		workspace:SetAttribute("V2AcceptanceNeedsConsole", false)
+		workspace:SetAttribute("V2ManualHeavy", "complete")
+		task.wait(2)
+		for _, slat in world["Jammed processing shutter"]:GetChildren() do
+			check(slat.Position.Y > 6, "bypass shutter opens")
+		end
+		print("V2 HEAVY ROUTE COMPLETE", passed)
+		workspace:SetAttribute("V2AcceptancePassed", passed)
+		return
+	end
 	launch(Vector3.new(15, 4, -36))
 	check(latest.enemyHP == 36, "light metal deals a readable partial hit")
 	launch(Vector3.new(15, 4, -36))
 	check(latest.enemyHP == 0 and latest.kills == 1, "two light hits defeat Sentry")
 	check(latest.salvage >= 25, "enemy reward credited to participant")
-	move(Vector3.new(18, 4, -13))
-	local pin = world:FindFirstChild("Shutter shear pin") :: BasePart
-	launch(pin.Position)
-	check(not latest.processingReleased, "reinforced pin resists light metal")
-	move(Vector3.new(20, 4, -3))
-	pull("Heavy flywheel")
-	check(latest.heavyStored == 1, "Induction extracts a heavy flywheel")
-	move(Vector3.new(18, 4, -13))
-	launch(pin.Position)
-	check(latest.processingReleased, "heavy impact releases mechanical pin")
+	check(latest.processingReleased, "defeating Sentry remotely releases the shutter latch")
+	local beforeDeath = p.Character :: Model
+	(beforeDeath:FindFirstChildOfClass("Humanoid") :: Humanoid).Health = 0
+	repeat
+		task.wait(0.2)
+	until p.Character ~= beforeDeath
+		and p.Character
+		and p.Character:FindFirstChild("HumanoidRootPart")
+	task.wait(1)
+	request("state")
+	check(
+		latest.processingReleased and not latest.processingActive and latest.owned,
+		"released latch survives death before console activation"
+	)
 	move(Vector3.new(23, 4, -13))
 	workspace:SetAttribute("V2AcceptanceNeedsConsole", true)
 	local consoleDeadline = os.clock() + 90
@@ -152,8 +248,8 @@ local ok, err = pcall(function()
 	check(ui ~= nil, "new HUD exists")
 	if ui then
 		check(
-			ui.ObjectiveTracker.Heading.Text == "CALIBRATE SCAVENGER",
-			"victory reveals companion calibration goal"
+			ui.ObjectiveTracker.Heading.Text == "PROCESSING ACCESS RESTORED",
+			"completed shutter has an explicit completed objective"
 		)
 		check(
 			ui.ResourceLedger.Salvage.Text == tostring(latest.salvage),
@@ -201,7 +297,7 @@ local ok, err = pcall(function()
 	check(latest.enemyHP == 72, "Sentry respawns with full health")
 	task.wait(0.2) -- Let the next rendered frame consume the confirmed calibration state.
 	check(
-		ui.ObjectiveTracker.Heading.Text == "QUAY SECURED",
+		ui.ObjectiveTracker.Heading.Text == "PROCESSING ACCESS RESTORED",
 		"calibration completes first-session objective"
 	)
 	request("drone")

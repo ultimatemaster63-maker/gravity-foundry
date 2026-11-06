@@ -16,6 +16,7 @@ function Dressing.build(part: any)
 		p.CanCollide = false
 		p.CanQuery = false
 		p.CanTouch = false
+		p:SetAttribute("CameraFade", true)
 		return p
 	end
 	for x = -28, 28, 8 do
@@ -51,10 +52,10 @@ function Dressing.build(part: any)
 	for _, x in { -27, -23 } do
 		decor("Drain sill", Vector3.new(0.15, 0.1, 17), CFrame.new(x, -0.25, 9.5), steel)
 	end
-	for _, x in { -30, 29 } do
+	for _, x in { -32, 32 } do
 		local p = part(
 			"Pressure reservoir",
-			Vector3.new(8, 5, 5),
+			Vector3.new(6, 5, 4),
 			CFrame.new(x, 3, -13) * CFrame.Angles(0, 0, math.pi / 2),
 			steel
 		)
@@ -89,7 +90,7 @@ function Dressing.build(part: any)
 			steel
 		)
 	end
-	for _, x in { -17, 6, 25 } do
+	for _, x in { -23, -8, 29 } do
 		local p = part(
 			"Cast cover barrier",
 			Vector3.new(7, 3.5, 2),
@@ -213,16 +214,16 @@ function Dressing.build(part: any)
 	end
 	-- Arrival gateway sits behind spawn and leaves the centre of the yard open.
 	for _, x in { -7, 7 } do
-		decor("Arrival portal upright", Vector3.new(0.8, 10, 0.8), CFrame.new(x, 4.5, 20), steel)
+		decor("Arrival portal upright", Vector3.new(0.8, 13, 0.8), CFrame.new(x, 6, 20), steel)
 		decor("Arrival portal foot", Vector3.new(2.2, 0.45, 2), CFrame.new(x, -0.2, 20), copper)
 	end
-	decor("Arrival portal header", Vector3.new(14.8, 1.1, 1.2), CFrame.new(0, 9.2, 20), steel)
-	decor("Arrival portal crown", Vector3.new(9, 0.22, 1.35), CFrame.new(0, 9.85, 20), orange)
+	decor("Arrival portal header", Vector3.new(14.8, 1.1, 1.2), CFrame.new(0, 12.2, 20), steel)
+	decor("Arrival portal crown", Vector3.new(9, 0.22, 1.35), CFrame.new(0, 12.85, 20), orange)
 	for _, x in { -4, 4 } do
 		local guide = decor(
 			"Arrival guide light",
 			Vector3.new(2, 0.12, 0.3),
-			CFrame.new(x, 8.5, 19.3),
+			CFrame.new(x, 11.5, 19.3),
 			ceramic,
 			Enum.Material.Neon
 		)
@@ -235,8 +236,8 @@ function Dressing.build(part: any)
 	for _, x in { -4.8, 4.8 } do
 		decor(
 			"Freight cradle upright",
-			Vector3.new(0.5, 5, 0.7),
-			cradle * CFrame.new(x, 2, -3.2),
+			Vector3.new(0.5, 8, 0.7),
+			cradle * CFrame.new(x, 3.5, -3.2),
 			steel
 		)
 		decor(
@@ -249,7 +250,7 @@ function Dressing.build(part: any)
 	decor(
 		"Freight cradle beam",
 		Vector3.new(10, 0.65, 0.8),
-		cradle * CFrame.new(0, 4.6, -3.2),
+		cradle * CFrame.new(0, 7.6, -3.2),
 		orange
 	)
 	for _, x in { -3.2, 3.2 } do
@@ -261,12 +262,12 @@ function Dressing.build(part: any)
 		)
 	end
 	-- High pipe bridge marks the transition toward the combat gantry.
-	for _, x in { -19, 19 } do
+	for _, x in { -30, 30 } do
 		decor("Transit bridge upright", Vector3.new(0.7, 12, 0.8), CFrame.new(x, 5.5, -17), steel)
 		decor("Transit bridge base", Vector3.new(2, 0.45, 2), CFrame.new(x, -0.15, -17), copper)
 	end
-	decor("Transit bridge header", Vector3.new(38.7, 0.8, 1), CFrame.new(0, 11.2, -17), steel)
-	pipe(Vector3.new(-19, 10.1, -17), Vector3.new(19, 10.1, -17))
+	decor("Transit bridge header", Vector3.new(60.7, 0.8, 1), CFrame.new(0, 11.2, -17), steel)
+	pipe(Vector3.new(-30, 10.1, -17), Vector3.new(30, 10.1, -17))
 	for _, x in { -12, 0, 12 } do
 		decor("Transit pipe hanger", Vector3.new(0.25, 1.2, 0.4), CFrame.new(x, 10.6, -17), copper)
 	end

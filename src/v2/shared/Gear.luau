@@ -100,7 +100,7 @@ local function fitted(tier: number): Model?
 	for _, p in m:GetChildren() do
 		if p:IsA("MeshPart") and p.Name:lower():find("inlay") then
 			p:SetAttribute("Mechanism", true)
-			p:SetAttribute("Stroke", 0.035)
+			p:SetAttribute("Stroke", 0.065)
 		end
 	end
 	return m

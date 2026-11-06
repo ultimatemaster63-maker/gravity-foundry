@@ -134,6 +134,24 @@ function World.build(): any
 			table.insert(deposits, p)
 		end
 	end
+	-- A compact stock outlet beside the existing separator supplies combat
+	-- ammunition independently of upgrade currency and unique components.
+	part("Recycling stock tray", Vector3.new(3, 0.4, 3.6), CFrame.new(7, 0.15, -14), steel)
+	for z = -15, -13, 1 do
+		local roller =
+			part("Stock feed roller", Vector3.new(2.7, 0.3, 0.3), CFrame.new(7, 0.5, z), copper)
+		roller.Shape, roller.CanQuery, roller.CanCollide = Enum.PartType.Cylinder, false, false
+	end
+	local supply = part(
+		"Recycling scrap outlet",
+		Vector3.new(1.6, 0.65, 1.2),
+		CFrame.new(7, 1, -14),
+		copper,
+		Enum.Material.CorrodedMetal
+	)
+	supply:SetAttribute("CombatSupply", true)
+	supply:SetAttribute("RefillFrom", Vector3.new(7, 1.3, -15.5))
+	supply.CanCollide = false
 	local target = part("Impact target", Vector3.new(8, 7, 1), CFrame.new(0, 4, -23), steel)
 	local targetCore = part(
 		"Target core",
@@ -151,6 +169,7 @@ function World.build(): any
 		world = world,
 		part = part,
 		deposits = deposits,
+		supply = supply,
 		target = target,
 		targetCore = targetCore,
 		spawn = spawn,

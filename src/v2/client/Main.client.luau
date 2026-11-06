@@ -25,7 +25,7 @@ local launchedAt = -10
 local messageUntil, clock, markerClock = 0, 0, 0
 local objectiveId = 0
 local objectivePanel =
-	UI.frame("ObjectiveTracker", gui, UDim2.fromOffset(440, 116), UDim2.fromOffset(24, 16))
+	UI.frame("ObjectiveTracker", gui, UDim2.fromOffset(310, 102), UDim2.fromOffset(24, 16))
 UI.rule(objectivePanel, UDim2.new(), UDim2.new(0, 3, 1, 0), UI.copper)
 local step = UI.text(
 	"Step",
@@ -50,7 +50,7 @@ local instruction = UI.text(
 	"Instruction",
 	objectivePanel,
 	UDim2.new(1, -32, 0, 42),
-	UDim2.fromOffset(16, 65),
+	UDim2.fromOffset(16, 59),
 	"Aim at the exposed coupling on the winch left of spawn.",
 	16
 )
@@ -154,13 +154,25 @@ reticle.TextXAlignment = Enum.TextXAlignment.Center
 local context = UI.text(
 	"Context",
 	targetingGui,
-	UDim2.fromOffset(360, 42),
-	UDim2.new(0.5, -180, 0.5, 26),
+	UDim2.fromOffset(470, 54),
+	UDim2.new(0.5, -235, 0, 78),
 	"",
-	17,
+	24,
 	true
 )
 context.TextXAlignment, context.TextColor3 = Enum.TextXAlignment.Center, UI.jade
+context.BackgroundColor3, context.BackgroundTransparency = UI.ink, 0.12
+local droneReceipt = UI.text(
+	"DroneDelivery",
+	gui,
+	UDim2.fromOffset(260, 48),
+	UDim2.new(1, -284, 0, 98),
+	"",
+	19,
+	true
+)
+droneReceipt.TextColor3 = UI.jade
+local droneReceiptUntil = 0
 local pullTrack =
 	UI.frame("PullTrack", targetingGui, UDim2.fromOffset(100, 3), UDim2.new(0.5, -50, 0.5, 22))
 pullTrack.Visible = false
@@ -432,11 +444,27 @@ local function aim(): Vector3
 	local ray = c:ViewportPointToRay(v.X / 2, v.Y / 2)
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { player.Character }
+	local runtime = workspace:FindFirstChild("GravityFoundryV2Runtime")
+	local ignore: { Instance } = { player.Character :: Model }
+	for _, source in (if runtime then runtime:GetChildren() else {}) do
+		if
+			source:IsA("BasePart")
+			and source:GetAttribute("NodeKey")
+			and (
+				source:GetAttribute("Depleted")
+				or (state and state.depleted[source:GetAttribute("NodeKey")])
+			)
+		then
+			table.insert(ignore, source)
+		end
+	end
+	params.FilterDescendantsInstances = ignore
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * 90, params)
 	return if hit then hit.Position else ray.Origin + ray.Direction * 90
 end
 local sourceCache: { BasePart } = {}
 local sourceHints: { [BasePart]: Highlight } = {}
+local stockLabels: { [BasePart]: TextLabel } = {}
 local sourceClock = -1
 local focusedSource: BasePart? = nil
 local function sourceStatus(p: BasePart, root: BasePart): string
@@ -469,7 +497,7 @@ local function sourceTarget(): BasePart?
 					h = Instance.new("Highlight")
 					h.Name, h.Adornee, h.DepthMode =
 						"RecoverableMetal", p, Enum.HighlightDepthMode.Occluded
-					h.FillTransparency, h.OutlineTransparency = 0.85, 0.25
+					h.FillTransparency, h.OutlineTransparency = 1, 0.15
 					h.FillColor, h.OutlineColor = UI.jade, UI.jade
 					h.Parent = workspace
 					sourceHints[p] = h
@@ -477,6 +505,43 @@ local function sourceTarget(): BasePart?
 				h.Enabled = (p.Position - root.Position).Magnitude <= state.reach + 8
 					and not p:GetAttribute("Depleted")
 					and not state.depleted[p:GetAttribute("NodeKey")]
+				h.OutlineColor = if state.stored >= state.capacity then UI.amber else UI.jade
+				if p:GetAttribute("CombatSupply") or p:GetAttribute("MetalClass") == "Heavy" then
+					local label = stockLabels[p]
+					if not label then
+						local board = Instance.new("BillboardGui")
+						board.Name, board.Size, board.StudsOffset, board.MaxDistance =
+							"StockStatus", UDim2.fromOffset(230, 50), Vector3.new(0, 1.7, 0), 32
+						board.Parent = p
+						label = UI.text(
+							"Status",
+							board,
+							UDim2.fromScale(1, 1),
+							UDim2.new(),
+							"",
+							15,
+							true
+						)
+						label.TextXAlignment, label.TextStrokeTransparency =
+							Enum.TextXAlignment.Center, 0.3
+						stockLabels[p] = label
+					end
+					local cooling = state.depleted[p:GetAttribute("NodeKey")]
+					label.Text = (
+						if p:GetAttribute("CombatSupply")
+							then "SCRAP RECYCLER\n"
+							else "SPARE FLYWHEEL STOCK\n"
+					)
+						.. (
+							if cooling
+								then "REFILLING • " .. math.ceil(cooling) .. "s"
+								else (if p:GetAttribute("CombatSupply")
+									then "READY • AMMUNITION ONLY"
+									elseif state.equipped == 2 then "READY • HEAVY METAL"
+									else "REQUIRES INDUCTION")
+						)
+					label.TextColor3 = if cooling then UI.amber else UI.jade
+				end
 			end
 		end
 	end
@@ -505,6 +570,26 @@ local function sourceTarget(): BasePart?
 		)
 	end
 	local target = pick(state.reach, true) or pick(state.reach + 8, false)
+	local params = RaycastParams.new()
+	local ignore: { Instance } = { player.Character :: Model }
+	for _, p in sourceCache do
+		if p:GetAttribute("Depleted") or state.depleted[p:GetAttribute("NodeKey")] then
+			table.insert(ignore, p)
+		end
+	end
+	params.FilterDescendantsInstances = ignore
+	local direct = workspace:Raycast(
+		selectionCamera.CFrame.Position,
+		selectionCamera.CFrame.LookVector * 90,
+		params
+	)
+	if
+		direct
+		and direct.Instance:GetAttribute("NodeKey")
+		and (direct.Instance.Position - root.Position).Magnitude <= state.reach + 8
+	then
+		target = direct.Instance
+	end
 	focusedSource = target
 	return target
 end
@@ -546,6 +631,11 @@ remote.OnClientEvent:Connect(function(s)
 	state = s
 	pending = false
 	open = s.forge
+	if s.reward and s.reward.source == "Scavenger" then
+		droneReceipt.Text = "+" .. s.reward.amount .. " SALVAGE\nSCAVENGER DELIVERY • CURRENCY"
+		droneReceiptUntil = os.clock() + 5
+		UI.flash(droneReceipt, UI.amber)
+	end
 	shade.Visible = open
 	objectivePanel.Visible = not open
 	rail.Visible = not open
@@ -585,6 +675,30 @@ remote.OnClientEvent:Connect(function(s)
 			local key = p:GetAttribute("NodeKey")
 			if key then
 				p.LocalTransparencyModifier = if s.depleted[key] then 1 else 0
+				if
+					p:GetAttribute("CombatSupply")
+					and previous
+					and previous.depleted[key]
+					and not s.depleted[key]
+				then
+					local stock = p:Clone()
+					stock:ClearAllChildren()
+					stock.Name, stock.Anchored, stock.CanCollide, stock.CanQuery, stock.CanTouch =
+						"Replenishing combat scrap", true, false, false, false
+					stock.LocalTransparencyModifier = 0
+					stock.CFrame = CFrame.new(p:GetAttribute("RefillFrom"))
+					stock.Parent = workspace
+					p.LocalTransparencyModifier = 1
+					game:GetService("TweenService")
+						:Create(stock, TweenInfo.new(0.35), { CFrame = p.CFrame })
+						:Play()
+					game:GetService("Debris"):AddItem(stock, 0.36)
+					task.delay(0.35, function()
+						if p.Parent and not state.depleted[key] then
+							p.LocalTransparencyModifier = 0
+						end
+					end)
+				end
 			end
 		end
 	end
@@ -610,6 +724,36 @@ local function updateState(s: any)
 end
 remote.OnClientEvent:Connect(updateState)
 local compactLayout: boolean? = nil
+local cameraFaded: { [BasePart]: boolean } = {}
+local cameraDecor: { BasePart } = {}
+local cameraClock = 0
+-- Cosmetic trim is non-queryable. Include camera-inside-trim cases that
+-- Roblox's normal camera obstruction ray cannot see.
+local function cameraBlocked(p: BasePart, from: Vector3, to: Vector3): boolean
+	local a, b = p.CFrame:PointToObjectSpace(from), p.CFrame:PointToObjectSpace(to)
+	local direction, half = b - a, p.Size / 2 + Vector3.one * 0.75
+	local first, last = 0, 1
+	for _, axis in { "X", "Y", "Z" } do
+		if math.abs(direction[axis]) < 0.0001 then
+			if math.abs(a[axis]) > half[axis] then
+				return false
+			end
+		else
+			local enter, leave =
+				(-half[axis] - a[axis]) / direction[axis], (half[axis] - a[axis]) / direction[axis]
+			first, last =
+				math.max(first, math.min(enter, leave)), math.min(last, math.max(enter, leave))
+			if first > last then
+				return false
+			end
+		end
+	end
+	return true
+end
+player.CharacterAdded:Connect(function()
+	held, launched, aimed = false, false, false
+	player:SetAttribute("V2PullActive", false)
+end)
 local function layout(size: Vector2)
 	local compact = size.Y < 560
 	if compact ~= compactLayout then
@@ -662,10 +806,49 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	local cam = workspace.CurrentCamera
 	local size = cam.ViewportSize
+	droneReceipt.Visible = not open and os.clock() < droneReceiptUntil
+	context.Position = UDim2.new(0.5, -235, 0, if size.X < 1000 then 150 else 78)
+	cameraClock += dt
+	if cameraClock > 0.1 then
+		cameraClock = 0
+		for p in cameraFaded do
+			if p.Parent then
+				p.LocalTransparencyModifier = 0
+			end
+		end
+		table.clear(cameraFaded)
+		local body = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if body then
+			if #cameraDecor == 0 then
+				local runtime = workspace:FindFirstChild("GravityFoundryV2Runtime")
+				for _, p in (if runtime then runtime:GetDescendants() else {}) do
+					if p:IsA("BasePart") and p:GetAttribute("CameraFade") then
+						table.insert(cameraDecor, p)
+					end
+				end
+			end
+			for _, p in cameraDecor do
+				if
+					p.Parent
+					and (p.Position - body.Position).Magnitude < 36
+					and cameraBlocked(
+						p,
+						cam.CFrame.Position,
+						body.Position + Vector3.new(0, 1.5, 0)
+					)
+				then
+					p.LocalTransparencyModifier = 1
+					cameraFaded[p] = true
+				end
+			end
+		end
+	end
 	layout(size)
 	hudScale.Scale = if size.X < 900 then 0.82 else 1
 	ledger.Position = UDim2.new(1, -244, 0, if size.X < 800 then 120 else 16)
-	if not state or open then
+	if not state or open or not h or h.Health <= 0 then
+		player:SetAttribute("V2PullActive", false)
+		context.Visible = false
 		marker.Enabled = false
 		highlight.Enabled = false
 		highlight.Adornee = nil
@@ -679,6 +862,9 @@ RunService.RenderStepped:Connect(function(dt)
 	highlight.Enabled = false
 	highlight.Adornee = nil
 	local source = sourceTarget()
+	local body = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local selectedStatus = if source and body then sourceStatus(source, body) else "UNAVAILABLE"
+	player:SetAttribute("V2PullActive", held and selectedStatus == "READY")
 	if source or hit then
 		local p = source or (hit :: RaycastResult).Instance
 		local key = p:GetAttribute("NodeKey")
@@ -693,12 +879,11 @@ RunService.RenderStepped:Connect(function(dt)
 					elseif status == "OBSTRUCTED" then "SOURCE BLOCKED — MOVE AROUND"
 					else status)
 				else (if p:GetAttribute("MetalClass") == "Heavy"
-					then "[ E ] EXTRACT HEAVY COMPONENT"
-					elseif p:GetAttribute("OneShotSource") then "[ E ] HOLD / EXTRACT COUPLING"
-					elseif
-						p:GetAttribute("Resource") == "Ferrite"
-					then "[ E ] HOLD / MINE FERRITE +2"
-					else "[ E ] HOLD / SALVAGE +5")
+					then "HOLD E — PULL HEAVY FLYWHEEL"
+					elseif p:GetAttribute("CombatSupply") then "HOLD E — LOAD COMBAT SCRAP"
+					elseif p:GetAttribute("OneShotSource") then "HOLD E — EXTRACT COUPLING"
+					elseif p:GetAttribute("Resource") == "Ferrite" then "HOLD E — PULL FERRITE +2"
+					else "HOLD E — PULL METAL")
 			highlight.Adornee = p
 			highlight.Enabled = true
 			highlight.FillTransparency = 0.9
@@ -706,20 +891,35 @@ RunService.RenderStepped:Connect(function(dt)
 		elseif runtime then
 			local sentry = runtime:FindFirstChild("Inspection Sentry")
 			if sentry and p:IsDescendantOf(sentry) then
-				context.Text = "SENTRY / " .. state.enemyHP .. " HP · CLICK TO LAUNCH"
+				context.Text = if state.stored > 0
+					then "SENTRY / " .. state.enemyHP .. " HP · CLICK TO LAUNCH"
+					else "FIND SCRAP TO LOAD AMMUNITION"
 				highlight.Adornee = sentry
 				highlight.Enabled = true
 			end
 		end
 	end
-	local id, head, body, destination =
+	if state.stored >= state.capacity then
+		context.Text = "STORAGE FULL — LAUNCH METAL"
+	elseif context.Text == "" and state.stored > 0 then
+		context.Text = "CLICK TO LAUNCH"
+	elseif context.Text == "" and body and runtime then
+		local bench = runtime:FindFirstChild("Forge bench") :: BasePart?
+		if bench and (bench.Position - body.Position).Magnitude <= 12 then
+			context.Text = "PRESS B TO OPEN FORGE"
+		end
+	end
+	context.Visible = context.Text ~= ""
+	context.TextColor3 = if selectedStatus == "READY" then UI.cream else UI.amber
+	local id, head, objectiveBody, destination =
 		Objectives.describe(state, aimed, launched, launched and os.clock() - launchedAt < 1)
 	if id ~= objectiveId then
 		objectiveId = id
 		UI.flash(heading, UI.jade)
 	end
-	heading.Text, instruction.Text = head, body
-	heading.TextSize = if #head > 27 then 21 else 24
+	heading.Text, instruction.Text = head, objectiveBody
+	heading.TextSize = if #head > 27 then 17 else 19
+	instruction.TextSize = 14
 	step.Text = string.format("BREAKER QUAY  /  FIELD TRAINING  %02d / 08", id)
 	if markerClock > 0.25 then
 		markerClock = 0

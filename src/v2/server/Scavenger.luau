@@ -6,6 +6,7 @@ local Debris = game:GetService("Debris")
 function Scavenger.create(parent: Instance, owner: number, cf: CFrame): any
 	local model = Instance.new("Model")
 	model.Name = "Scavenger Drone"
+	model:SetAttribute("RewardType", "Salvage currency")
 	model:SetAttribute("Owner", owner)
 	local function piece(name: string, size: Vector3, offset: CFrame, color: Color3): Part
 		local p = Instance.new("Part")
@@ -55,6 +56,15 @@ function Scavenger.create(parent: Instance, owner: number, cf: CFrame): any
 	local emitter = Instance.new("Attachment")
 	emitter.Parent = eye
 	model.Parent = parent
+	local label = Instance.new("BillboardGui")
+	label.Name, label.Size, label.StudsOffset, label.MaxDistance =
+		"DeliveryStatus", UDim2.fromOffset(220, 44), Vector3.new(0, 1.1, 0), 24
+	label.Parent = body
+	local text = Instance.new("TextLabel")
+	text.Size, text.BackgroundTransparency, text.Font, text.TextSize =
+		UDim2.fromScale(1, 1), 1, Enum.Font.BuilderSansBold, 14
+	text.TextColor3, text.TextStrokeTransparency = Color3.fromRGB(160, 230, 205), 0.3
+	text.Parent = label
 	return {
 		model = model,
 		eye = eye,
@@ -62,9 +72,10 @@ function Scavenger.create(parent: Instance, owner: number, cf: CFrame): any
 		emitter = emitter,
 		activeUntil = 0,
 		elapsed = 0,
+		status = text,
 	}
 end
-function Scavenger.step(drone: any, root: BasePart, dt: number, now: number)
+function Scavenger.step(drone: any, root: BasePart, dt: number, now: number, paused: boolean?)
 	drone.elapsed += dt
 	if drone.elapsed < 0.05 then
 		return
@@ -82,6 +93,10 @@ function Scavenger.step(drone: any, root: BasePart, dt: number, now: number)
 	drone.eye.Color = if active then Color3.fromRGB(244, 190, 87) else Color3.fromRGB(95, 173, 156)
 	drone.light.Color, drone.light.Brightness = drone.eye.Color, if active then 1 else 0.2
 	drone.model:SetAttribute("Collecting", active)
+	drone.status.Text = if active
+		then "+5 SALVAGE DELIVERED"
+		elseif paused then "SCAVENGER / RECOVERY PAUSED"
+		else "SCAVENGER / SALVAGE ONLY"
 end
 function Scavenger.collect(drone: any, source: BasePart, now: number)
 	drone.activeUntil = now + 0.65

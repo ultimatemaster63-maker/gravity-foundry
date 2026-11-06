@@ -28,8 +28,8 @@ function Processing.build(part: any): any
 	local source = part("Heavy flywheel", Vector3.new(1, 2, 2), CFrame.new(20, 2, -9), copper)
 	source.Shape = Enum.PartType.Cylinder
 	source:SetAttribute("MetalClass", "Heavy")
-	part("Flywheel bearing cradle", Vector3.new(3, 0.5, 3), CFrame.new(20, 0.2, -9), steel)
-	part("Exposed flywheel axle", Vector3.new(2.2, 0.35, 0.35), CFrame.new(20, 2, -9), steel).CanQuery =
+	part("Spare flywheel stock cradle", Vector3.new(3, 0.5, 3), CFrame.new(20, 0.2, -9), steel)
+	part("Flywheel recovery spindle", Vector3.new(2.2, 0.35, 0.35), CFrame.new(20, 2, -9), steel).CanQuery =
 		false
 	local console =
 		part("Processing lift console", Vector3.new(1.3, 2.6, 1), CFrame.new(23, 1, -16), steel)
@@ -42,7 +42,7 @@ function Processing.build(part: any): any
 	lamp.Material = Enum.Material.Neon
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText, prompt.ObjectText, prompt.KeyboardKeyCode =
-		"Start processing lift", "Release pin and disable Sentry", Enum.KeyCode.F
+		"Open processing shutter", "Heavy pin OR Sentry releases latch", Enum.KeyCode.F
 	prompt.MaxActivationDistance, prompt.RequiresLineOfSight = 9, false
 	prompt.Parent = console
 	local label = Instance.new("BillboardGui")
@@ -53,7 +53,7 @@ function Processing.build(part: any): any
 	text.Size, text.BackgroundTransparency, text.TextSize, text.Font =
 		UDim2.fromScale(1, 1), 1, 15, Enum.Font.BuilderSansBold
 	text.Text, text.TextColor3, text.TextStrokeTransparency =
-		"JAMMED SHEAR PIN\nHEAVY IMPACT REQUIRED", Color3.fromRGB(235, 190, 100), 0.4
+		"SECURITY LATCH\nHEAVY HIT BYPASSES SENTRY", Color3.fromRGB(235, 190, 100), 0.4
 	text.Parent = label
 	local machine = {
 		gate = gate,
@@ -84,7 +84,9 @@ function Processing.build(part: any): any
 			TweenInfo.new(0.35),
 			{ CFrame = pin.CFrame * CFrame.new(-1.2, -2, 1.5) * CFrame.Angles(0, 0, 1.4) }
 		):Play()
-		text.Text = "PIN RELEASED\nDISABLE SECURITY / USE LIFT CONSOLE"
+		label.Parent, label.StudsOffset = console, Vector3.new(0, 3, 0)
+		text.Text = "LATCH RELEASED\nF AT CONSOLE OPENS SHUTTER"
+		prompt.ObjectText = "Latch released • security bypassed"
 		return true
 	end
 	function machine.start()

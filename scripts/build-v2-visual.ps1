@@ -1,7 +1,8 @@
 param(
     [string]$Scenery = 'places/BreakerQuay.scene.rbxlx',
     [string]$Output = 'build/GravityFoundryV2.rbxlx',
-    [switch]$StudioAcceptance
+    [switch]$StudioAcceptance,
+    [ValidateSet('Sentry','Heavy')][string]$AcceptanceRoute = 'Sentry'
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
@@ -41,6 +42,9 @@ try {
             $runner.SetAttribute('referent','RBX' + [guid]::NewGuid().ToString('N'))
             $runner.InnerXml = '<Properties><string name="Name">' + $test + '</string><ProtectedString name="Source"></ProtectedString></Properties>'
             $source = Get-Content -LiteralPath "tests/$test.client.luau" -Raw -Encoding UTF8
+            if ($test -eq 'V2Acceptance' -and $AcceptanceRoute -eq 'Heavy') {
+                $source = $source.Replace('--!strict', "--!strict`nscript:SetAttribute('HeavyRoute', true)")
+            }
             $null = $runner.SelectSingleNode('Properties/ProtectedString').AppendChild($scene.CreateCDataSection($source))
             $null = $client.AppendChild($runner)
         }
