@@ -111,6 +111,38 @@ for _, side in { -1, 1 } do
 	enemyPart("Cast jaw", Vector3.new(0.6, 3, 1), Vector3.new(side * 2, -1, 1.5), cream)
 	enemyPart("Lower strut", Vector3.new(0.4, 2, 0.4), Vector3.new(side * 1, -2, 0), steel)
 end
+-- Faceted protective castings, service cheeks and rear cooling stack.
+for _, side in { -1, 1 } do
+	local hood = Instance.new("WedgePart")
+	hood.Name = "Sentry sloped sensor armour"
+	hood.Size = Vector3.new(1.6, 1.3, 2.8)
+	hood.CFrame = CFrame.new(enemyOrigin + Vector3.new(side * 1.1, 0.95, -0.1))
+		* CFrame.Angles(0, 0, side * 0.20)
+	hood.Anchored, hood.CanCollide, hood.CanTouch = true, false, false
+	hood.Color, hood.Material = steel, Enum.Material.Metal
+	hood.Parent = enemy
+	enemyPart(
+		"Sentry ceramic service cheek",
+		Vector3.new(0.45, 1.2, 0.8),
+		Vector3.new(side * 1.65, -0.3, 1.1),
+		cream
+	)
+	enemyPart(
+		"Sentry bearing cap",
+		Vector3.new(0.16, 1.25, 1.25),
+		Vector3.new(side * 2.85, 0, 0),
+		copper,
+		Enum.PartType.Cylinder
+	)
+end
+for i = 1, 4 do
+	enemyPart(
+		"Sentry rear cooling fin",
+		Vector3.new(0.16, 1.5, 0.7),
+		Vector3.new(-0.75 + i * 0.3, 0, -1.45),
+		steel
+	)
+end
 local enemyHP, enemyGeneration, respawnAt = 72, 1, 0
 local enemyHitAt, defeatedAt, aimUntil = -10, -10, 0
 local enemyAim: Vector3? = nil
