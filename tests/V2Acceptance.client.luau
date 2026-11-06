@@ -46,6 +46,9 @@ local ok, err = pcall(function()
 		"unaffordable purchase rejected"
 	)
 	request("close")
+	move(Vector3.new(20, 4, -3))
+	pull("Heavy flywheel")
+	check(latest.stored == 0 and latest.salvage == 0, "Rusthand cannot extract heavy machinery")
 	move(Vector3.new(0, 4, 10))
 	pull("Exposed drive coupling")
 	check(latest.stored == 1 and latest.salvage == 5, "fresh scrap credits and loads")
@@ -117,8 +120,34 @@ local ok, err = pcall(function()
 		"sentry telegraph applies damage to a stationary character"
 	)
 	launch(Vector3.new(15, 4, -36))
-	check(latest.enemyHP == 0 and latest.kills == 1, "Induction defeats sentry with one heavy hit")
+	check(latest.enemyHP == 36, "light metal deals a readable partial hit")
+	launch(Vector3.new(15, 4, -36))
+	check(latest.enemyHP == 0 and latest.kills == 1, "two light hits defeat Sentry")
 	check(latest.salvage >= 25, "enemy reward credited to participant")
+	move(Vector3.new(18, 4, -13))
+	local pin = world:FindFirstChild("Shutter shear pin") :: BasePart
+	launch(pin.Position)
+	check(not latest.processingReleased, "reinforced pin resists light metal")
+	move(Vector3.new(20, 4, -3))
+	pull("Heavy flywheel")
+	check(latest.heavyStored == 1, "Induction extracts a heavy flywheel")
+	move(Vector3.new(18, 4, -13))
+	launch(pin.Position)
+	check(latest.processingReleased, "heavy impact releases mechanical pin")
+	move(Vector3.new(23, 4, -13))
+	workspace:SetAttribute("V2AcceptanceNeedsConsole", true)
+	local consoleDeadline = os.clock() + 90
+	repeat
+		task.wait(0.5)
+		remote:FireServer("state")
+	until latest.processingActive or os.clock() > consoleDeadline
+	check(latest.processingActive, "player activates processing console using F")
+	workspace:SetAttribute("V2AcceptanceNeedsConsole", false)
+	task.wait(1.6)
+	local gate = world:FindFirstChild("Jammed processing shutter") :: Model
+	for _, slat in gate:GetChildren() do
+		check((slat :: BasePart).Position.Y > 6, "shutter opens a traversable passage")
+	end
 	local ui = p.PlayerGui:FindFirstChild("BreakerQuayHUD")
 	check(ui ~= nil, "new HUD exists")
 	if ui then
@@ -140,6 +169,7 @@ local ok, err = pcall(function()
 		"first Sentry victory unlocks and deploys Scavenger"
 	)
 	local collections = latest.droneCollections
+	move(Vector3.new(15, 4, -30))
 	task.wait(2)
 	request("state")
 	check(latest.droneCollections == collections, "Scavenger pauses collection in combat zone")

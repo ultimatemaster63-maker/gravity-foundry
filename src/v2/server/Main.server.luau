@@ -6,6 +6,7 @@ local Economy = require(script.Parent.Economy)
 local Scavenger = require(script.Parent.Scavenger)
 local Gear = require(game.ReplicatedStorage.GravityFoundryShared.Gear)
 local Motion = require(game.ReplicatedStorage.GravityFoundryShared.Motion)
+local Targeting = require(game.ReplicatedStorage.GravityFoundryShared.Targeting)
 local motion = Instance.new("RemoteEvent")
 motion.Name = "V2Motion"
 motion.Parent = game.ReplicatedStorage.GravityFoundryShared
@@ -21,6 +22,7 @@ local function animate(p: Player, kind: string, target: Vector3?, metal: BasePar
 end
 local arena = require(script.Parent.World).build()
 local part, world = arena.part, arena.world
+local processing = require(script.Parent.Processing).build(part)
 local remote = Instance.new("RemoteEvent")
 remote.Name = "V2Action"
 remote.Parent = game.ReplicatedStorage.GravityFoundryShared
@@ -43,6 +45,10 @@ prompt.MaxActivationDistance = 12
 prompt.RequiresLineOfSight = false
 prompt.Parent = forge
 local deposits: { any } = {}
+table.insert(
+	deposits,
+	{ part = processing.source, key = "heavy:flywheel", kind = "salvage", amount = 5, regrow = 12 }
+)
 for i, p in arena.deposits do
 	table.insert(
 		deposits,
@@ -194,6 +200,7 @@ local enemyHP, enemyGeneration, respawnAt = 72, 1, 0
 local enemyHitAt, defeatedAt, aimUntil = -10, -10, 0
 local enemyAim: Vector3? = nil
 local sentryYaw, sentryFiredAt = 0, -10
+local staggerUntil = 0
 local participants: { [Player]: boolean } = {}
 local states: { [Player]: any } = {}
 local lastAttack, lastBroadcast = 0, 0
@@ -223,6 +230,12 @@ local function sync(p: Player, message: string?)
 	p:SetAttribute("V2DroneUnlocked", s.droneUnlocked)
 	p:SetAttribute("V2DroneActive", s.droneActive)
 	local depleted = {}
+	local heavyStored = 0
+	for _, metal in s.held do
+		if metal:GetAttribute("MetalClass") == "Heavy" then
+			heavyStored += 1
+		end
+	end
 	for key, ready in s.cooldowns do
 		if ready > os.clock() then
 			depleted[key] = ready - os.clock()
@@ -247,6 +260,12 @@ local function sync(p: Player, message: string?)
 		droneActive = s.droneActive,
 		droneCollections = s.droneCollections,
 		droneReach = if s.droneCollections >= 3 then 10 else 8,
+		processingReleased = processing.released,
+		processingActive = processing.active,
+		heavyStored = heavyStored,
+		nextMetal = if s.held[1] and s.held[1]:GetAttribute("MetalClass") == "Heavy"
+			then "HEAVY"
+			else "LIGHT",
 		introRecovered = arena.deposits[1]:GetAttribute("Depleted") == true,
 	})
 end
@@ -341,6 +360,23 @@ local function openForge(p: Player)
 	end
 end
 prompt.Triggered:Connect(openForge)
+processing.prompt.Triggered:Connect(function(p: Player)
+	local s = states[p]
+	local r = root(p)
+	if not s or not r or (r.Position - processing.console.Position).Magnitude > 9 then
+		return
+	end
+	if processing.active then
+		return
+	end
+	if not processing.released or s.kills == 0 then
+		sync(p, "Release the shear pin with heavy metal and disable the Sentry first")
+		return
+	end
+	processing.start()
+	Economy.claim(s.ledger, "processing:access", "salvage", 15)
+	sync(p, "Processing access restored • +15 Salvage • lift online")
+end)
 local function sight(p: Player, origin: Vector3, direction: Vector3): RaycastResult?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -444,26 +480,21 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		end
 		s.lastPull = now
 		local chosen: any = nil
-		local best = 0.85
-		local dir = aim - r.Position
-		if dir.Magnitude < 0.01 then
-			return
-		end
+		local candidates = {}
 		for _, d in deposits do
-			if not d.part:GetAttribute("Depleted") then
-				local delta = d.part.Position - r.Position
-				local score = delta.Unit:Dot(dir.Unit)
-				local hit = sight(p, r.Position, delta)
-				if
-					delta.Magnitude <= reach
-					and score > best
-					and now >= (s.cooldowns[d.key] or 0)
-					and hit
-					and hit.Instance == d.part
-				then
-					chosen = d
-					best = score
-				end
+			table.insert(candidates, d.part)
+		end
+		local selected = Targeting.pick(candidates, r.Position, aim, reach, function(source)
+			return not source:GetAttribute("Depleted")
+				and now >= (s.cooldowns[source:GetAttribute("NodeKey")] or 0)
+		end, function(source)
+			local hit = sight(p, r.Position, source.Position - r.Position)
+			return hit ~= nil and hit.Instance == source
+		end)
+		for _, d in deposits do
+			if d.part == selected then
+				chosen = d
+				break
 			end
 		end
 		if not chosen then
@@ -471,8 +502,15 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			return
 		end
 		local d = chosen
-		if d.part:GetAttribute("OneShotSource") and #s.held >= capacity then
-			sync(p, "Launch stored metal first • coupling needs a free field slot")
+		if d.part:GetAttribute("MetalClass") == "Heavy" and s.equipped ~= 2 then
+			sync(p, "Heavy machinery requires Induction • refit at the Forge")
+			return
+		end
+		if
+			(d.part:GetAttribute("OneShotSource") or d.part:GetAttribute("MetalClass") == "Heavy")
+			and #s.held >= capacity
+		then
+			sync(p, "Launch stored metal first • this component needs a free field slot")
 			return
 		end
 		if d.part:GetAttribute("OneShotSource") then
@@ -486,12 +524,19 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		Economy.claim(s.ledger, d.key .. ":" .. s.generations[d.key], d.kind, d.amount)
 		local captured: BasePart? = nil
 		if #s.held < capacity then
-			local metal = part("Loaded metal", Vector3.new(1.2, 0.45, 1), d.part.CFrame, copper)
-			if d.part:GetAttribute("OneShotSource") then
-				metal.Size = d.part.Size
-				metal.Shape = d.part.Shape
-				metal.Material = d.part.Material
-			end
+			local metal =
+				part("Loaded metal", d.part.Size, d.part.CFrame, d.part.Color, d.part.Material)
+			metal.Shape = d.part.Shape
+			local heavy = d.part:GetAttribute("MetalClass") == "Heavy"
+			metal:SetAttribute("MetalClass", if heavy then "Heavy" else "Light")
+			metal:SetAttribute("PullDuration", if heavy then 0.72 else Motion.pullTime)
+			TweenService
+				:Create(metal, TweenInfo.new(0.4), {
+					Size = if heavy
+						then Vector3.new(1.1, 1.7, 1.7)
+						else Vector3.new(1.1, 0.55, 0.85),
+				})
+				:Play()
 			metal.CanCollide = false
 			metal.CanQuery = false
 			metal.CanTouch = false
@@ -538,10 +583,12 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		local hit = sight(p, origin, delta.Unit * 90)
 		local destination = if hit then hit.Position else origin + delta.Unit * 90
 		s.captures[metal] = nil
-		animate(p, "launch", destination, nil, s.equipped)
+		animate(p, "launch", destination, metal, s.equipped)
 		metal:SetAttribute("Launched", true)
-		local travel = math.max(0.10, (destination - metal.Position).Magnitude / 120)
-		local damage = if s.equipped == 2 then 72 else 36
+		local heavy = metal:GetAttribute("MetalClass") == "Heavy"
+		local travel =
+			math.max(0.10, (destination - metal.Position).Magnitude / (if heavy then 85 else 150))
+		local damage = if heavy then 72 else 36
 		TweenService:Create(
 			metal,
 			TweenInfo.new(
@@ -559,6 +606,8 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			motion:FireAllClients({
 				kind = "impact",
 				position = destination,
+				normal = if hit then hit.Normal else Vector3.yAxis,
+				heavy = heavy,
 				damage = if hit
 						and hit.Instance:IsDescendantOf(enemy)
 						and enemyHP > 0
@@ -574,7 +623,15 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			if states[p] ~= s then
 				return
 			end
-			if hit and (hit.Instance == arena.target or hit.Instance == arena.targetCore) then
+			if hit and hit.Instance == processing.pin then
+				local released = processing.hit(heavy)
+				sync(
+					p,
+					if released
+						then "Shear pin released • disable the Sentry, then press F at the lift"
+						else "Pin resists light metal • extract the heavy flywheel with Induction"
+				)
+			elseif hit and (hit.Instance == arena.target or hit.Instance == arena.targetCore) then
 				s.serial += 1
 				Economy.claim(s.ledger, "impact:" .. s.serial, "salvage", 10)
 				s.hits += 1
@@ -587,6 +644,9 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 				participants[p] = true
 				enemyHP = math.max(0, enemyHP - damage)
 				enemyHitAt = os.clock()
+				if heavy then
+					staggerUntil = os.clock() + 1.2
+				end
 				eye.Color = Color3.fromRGB(255, 225, 175)
 				sync(p, "Sentry hit • " .. damage .. " damage")
 				if enemyHP == 0 then
@@ -643,6 +703,7 @@ RunService.Heartbeat:Connect(function(dt)
 					for _, d in deposits do
 						if
 							d.kind == "salvage"
+							and d.part:GetAttribute("MetalClass") ~= "Heavy"
 							and not d.part:GetAttribute("OneShotSource")
 							and now >= (s.cooldowns[d.key] or 0)
 						then
@@ -692,7 +753,8 @@ RunService.Heartbeat:Connect(function(dt)
 				)
 				local desired = r.CFrame * CFrame.new(lag) * Motion.rail(s.equipped, i, now)
 				local capture = s.captures[metal]
-				if capture and now - capture.time < Motion.pullTime then
+				local pullDuration = metal:GetAttribute("PullDuration") or Motion.pullTime
+				if capture and now - capture.time < pullDuration then
 					local hand = p.Character
 						and (
 							p.Character:FindFirstChild("RightHand")
@@ -702,7 +764,8 @@ RunService.Heartbeat:Connect(function(dt)
 						capture.origin,
 						desired,
 						if hand and hand:IsA("BasePart") then hand.Position else r.Position,
-						now - capture.time
+						now - capture.time,
+						pullDuration
 					)
 				else
 					if capture then
@@ -774,7 +837,7 @@ RunService.Heartbeat:Connect(function(dt)
 		if enemyHP == 0 then "defeated" elseif now < aimUntil then "committed attack" else "scan"
 	)
 	enemy:SetAttribute("Health", enemyHP)
-	if enemyHP > 0 and now - lastAttack > 4 then
+	if enemyHP > 0 and now >= staggerUntil and now - lastAttack > 4 then
 		local victim: Player? = nil
 		local distance = 24
 		for p in states do
@@ -823,7 +886,7 @@ RunService.Heartbeat:Connect(function(dt)
 			task.delay(1, function()
 				line:Destroy()
 				warning:Destroy()
-				if enemyHP <= 0 then
+				if enemyHP <= 0 or os.clock() < staggerUntil then
 					return
 				end
 				sentryFiredAt = os.clock()

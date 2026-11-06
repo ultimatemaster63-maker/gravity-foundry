@@ -14,6 +14,9 @@
         },
         "Motion": {
           "$path": "src/v2/shared/Motion.luau"
+        },
+        "Targeting": {
+          "$path": "src/v2/shared/Targeting.luau"
         }
       }
     },
@@ -34,6 +37,9 @@
         },
         "Scavenger": {
           "$path": "src/v2/server/Scavenger.luau"
+        },
+        "Processing": {
+          "$path": "src/v2/server/Processing.luau"
         }
       }
     },

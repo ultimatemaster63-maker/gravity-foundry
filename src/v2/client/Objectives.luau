@@ -14,6 +14,23 @@ function Objectives.describe(
 				"Induction is owned. Press B at the Forge and equip it before approaching the Sentry.",
 				"Forge bench"
 		end
+		if not s.processingReleased then
+			return 8,
+				"RELEASE THE PROCESSING LOCK",
+				if (s.heavyStored or 0) > 0 and s.nextMetal ~= "HEAVY"
+					then "Light scrap is next on the rail. Launch it first, then send the heavy flywheel into the orange pin."
+					elseif
+						(s.heavyStored or 0) > 0
+					then "Launch the heavy flywheel at the orange shear pin. Light scrap cannot release it."
+					else "Induction can extract the heavy flywheel near the separator. Recover it to release the shutter pin.",
+				if (s.heavyStored or 0) > 0 then "Shutter shear pin" else "Heavy flywheel"
+		end
+		if s.kills > 0 and not s.processingActive then
+			return 8,
+				"RESTART THE PROCESSING LIFT",
+				"The pin is free and security is disabled. Press F at the lift console to raise the shutter and restore access.",
+				"Processing lift console"
+		end
 		if s.kills > 0 then
 			if s.droneUnlocked and (s.droneCollections or 0) < 3 then
 				return 8,

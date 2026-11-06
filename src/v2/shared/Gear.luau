@@ -11,6 +11,14 @@ local function fitted(tier: number): Model?
 	m.Name = "GravityGauntlet"
 	m:SetAttribute("ArtSource", "Preserved 32-mesh R15 cuff fit")
 	m:SetAttribute("Tier", tier)
+	-- The imported cuff was baked along a diagonal test-pose axis. Straighten
+	-- mesh coordinates while keeping AssemblyRoot at the attachment origin.
+	local fit = CFrame.Angles(0, 0, math.rad(-33)) * CFrame.new(-0.065, 0.06, 0.05)
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") and p ~= m.PrimaryPart then
+			p.CFrame = fit * p.CFrame
+		end
+	end
 	local function piece(
 		name: string,
 		size: Vector3,
@@ -45,14 +53,14 @@ local function fitted(tier: number): Model?
 		for _, side in { -1, 1 } do
 			piece(
 				"Induction elbow yoke",
-				Vector3.new(0.14, 1.6, 0.20),
-				CFrame.new(side * 0.62, 0.25, 0.32),
+				Vector3.new(0.14, 1.2, 0.20),
+				CFrame.new(side * 0.47, 0.15, 0.30),
 				steel
 			)
 			local piston = piece(
 				"Tension carriage",
 				Vector3.new(0.16, 0.8, 0.16),
-				CFrame.new(side * 0.62, 0.58, 0.32),
+				CFrame.new(side * 0.47, 0.35, 0.30),
 				ceramic,
 				Enum.PartType.Cylinder
 			)
@@ -63,7 +71,7 @@ local function fitted(tier: number): Model?
 				local coil = piece(
 					"Induction exposed winding",
 					Vector3.new(0.16, 0.07, 0.4),
-					CFrame.new(side * 0.58, -0.33 + i * 0.14, 0.42),
+					CFrame.new(side * 0.47, -0.40 + i * 0.14, 0.38),
 					copper
 				)
 				coil:SetAttribute("Coil", true)
@@ -71,8 +79,8 @@ local function fitted(tier: number): Model?
 		end
 		piece(
 			"Induction ceramic bridge",
-			Vector3.new(1.3, 0.14, 0.40),
-			CFrame.new(0, 0.98, 0.32),
+			Vector3.new(1.05, 0.14, 0.40),
+			CFrame.new(0, 0.75, 0.30),
 			ceramic
 		)
 	end
@@ -203,7 +211,14 @@ function Gear.mount(model: Model, hand: BasePart, forearm: BasePart?)
 	local anchor = if model:GetAttribute("MountJoint") == "RightLowerArm" and forearm
 		then forearm
 		else hand
-	model:PivotTo(if anchor == hand then hand.CFrame * CFrame.new(0, 0.55, 0) else anchor.CFrame)
+	if anchor == forearm then
+		model:ScaleTo(math.clamp(anchor.Size.Y / 1.2, 0.75, 1.15))
+	end
+	model:PivotTo(
+		if anchor == hand
+			then hand.CFrame * CFrame.new(0, 0.55, 0)
+			else anchor.CFrame * CFrame.new(0.06, 0, 0)
+	)
 	for _, piece in model:GetDescendants() do
 		if piece:IsA("BasePart") then
 			piece.Anchored, piece.Massless = false, true

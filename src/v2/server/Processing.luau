@@ -1,0 +1,107 @@
+--!strict
+-- One mechanical objective in the existing quay: shear the pin, defeat security,
+-- then energise the lift. No new currency or region.
+local Processing = {}
+local TweenService = game:GetService("TweenService")
+function Processing.build(part: any): any
+	local steel = Color3.fromRGB(40, 54, 59)
+	local copper = Color3.fromRGB(169, 105, 61)
+	local orange = Color3.fromRGB(186, 96, 60)
+	local gate = Instance.new("Model")
+	gate.Name = "Jammed processing shutter"
+	for _, x in { 17, 25 } do
+		part("Shutter guide", Vector3.new(0.5, 8, 1), CFrame.new(x, 3.5, -20), steel)
+	end
+	part("Processing lift header", Vector3.new(9, 0.7, 1.5), CFrame.new(21, 7.5, -20), steel)
+	for i = 1, 5 do
+		local slat = part(
+			"Reinforced shutter slat",
+			Vector3.new(7.5, 1, 0.6),
+			CFrame.new(21, i - 0.1, -20),
+			steel
+		)
+		slat.Parent = gate
+	end
+	gate.Parent = workspace.GravityFoundryV2Runtime
+	local pin =
+		part("Shutter shear pin", Vector3.new(0.7, 1.4, 0.9), CFrame.new(18, 3, -19.3), orange)
+	local source = part("Heavy flywheel", Vector3.new(1, 2, 2), CFrame.new(20, 2, -9), copper)
+	source.Shape = Enum.PartType.Cylinder
+	source:SetAttribute("MetalClass", "Heavy")
+	part("Flywheel bearing cradle", Vector3.new(3, 0.5, 3), CFrame.new(20, 0.2, -9), steel)
+	part("Exposed flywheel axle", Vector3.new(2.2, 0.35, 0.35), CFrame.new(20, 2, -9), steel).CanQuery =
+		false
+	local console =
+		part("Processing lift console", Vector3.new(1.3, 2.6, 1), CFrame.new(23, 1, -16), steel)
+	local lamp = part(
+		"Processing status lamp",
+		Vector3.new(0.9, 0.3, 0.12),
+		console.CFrame * CFrame.new(0, 0.8, 0.55),
+		orange
+	)
+	lamp.Material = Enum.Material.Neon
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText, prompt.ObjectText, prompt.KeyboardKeyCode =
+		"Start processing lift", "Release pin and disable Sentry", Enum.KeyCode.F
+	prompt.MaxActivationDistance, prompt.RequiresLineOfSight = 9, false
+	prompt.Parent = console
+	local label = Instance.new("BillboardGui")
+	label.Size, label.StudsOffset, label.MaxDistance =
+		UDim2.fromOffset(240, 55), Vector3.new(0, 1.7, 0), 40
+	label.Parent = pin
+	local text = Instance.new("TextLabel")
+	text.Size, text.BackgroundTransparency, text.TextSize, text.Font =
+		UDim2.fromScale(1, 1), 1, 15, Enum.Font.BuilderSansBold
+	text.Text, text.TextColor3, text.TextStrokeTransparency =
+		"JAMMED SHEAR PIN\nHEAVY IMPACT REQUIRED", Color3.fromRGB(235, 190, 100), 0.4
+	text.Parent = label
+	local machine = {
+		gate = gate,
+		pin = pin,
+		source = source,
+		console = console,
+		lamp = lamp,
+		prompt = prompt,
+		released = false,
+		active = false,
+	}
+	function machine.hit(heavy: boolean): boolean
+		if machine.released then
+			return false
+		end
+		if not heavy then
+			TweenService:Create(
+				pin,
+				TweenInfo.new(0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 1, true),
+				{ Position = pin.Position + Vector3.new(0.12, 0, 0) }
+			):Play()
+			return false
+		end
+		machine.released = true
+		pin.CanQuery, pin.CanCollide = false, false
+		TweenService:Create(
+			pin,
+			TweenInfo.new(0.35),
+			{ CFrame = pin.CFrame * CFrame.new(-1.2, -2, 1.5) * CFrame.Angles(0, 0, 1.4) }
+		):Play()
+		text.Text = "PIN RELEASED\nDISABLE SECURITY / USE LIFT CONSOLE"
+		return true
+	end
+	function machine.start()
+		machine.active = true
+		prompt.Enabled = false
+		lamp.Color = Color3.fromRGB(131, 191, 178)
+		text.Text = "PROCESSING ACCESS RESTORED"
+		for _, p in gate:GetChildren() do
+			if p:IsA("BasePart") then
+				TweenService:Create(
+					p,
+					TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
+					{ Position = p.Position + Vector3.new(0, 6, 0) }
+				):Play()
+			end
+		end
+	end
+	return machine
+end
+return Processing

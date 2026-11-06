@@ -13,6 +13,7 @@ local player = Players.LocalPlayer
 local shared = game.ReplicatedStorage:WaitForChild("GravityFoundryShared")
 local remote = shared:WaitForChild("V2Action") :: RemoteEvent
 local Gear = require(shared.Gear)
+local Targeting = require(shared.Targeting)
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn, gui.DisplayOrder = "BreakerQuayHUD", false, 5
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -134,13 +135,34 @@ railHint.TextColor3 = UI.muted
 local receipt =
 	UI.text("Receipt", gui, UDim2.fromOffset(420, 38), UDim2.new(0.5, -210, 1, -146), "", 18, true)
 receipt.TextXAlignment = Enum.TextXAlignment.Center
-local reticle =
-	UI.text("Reticle", gui, UDim2.fromOffset(30, 30), UDim2.new(0.5, -15, 0.5, -15), "+", 24)
+-- Camera rays use the full viewport. Keep the aiming layer outside the
+-- top-bar inset and responsive HUD scale so its crosshair stays on that ray.
+local targetingGui = Instance.new("ScreenGui")
+targetingGui.Name, targetingGui.ResetOnSpawn, targetingGui.DisplayOrder =
+	"GravityFoundryAim", false, 5
+targetingGui.IgnoreGuiInset = true
+targetingGui.Parent = gui.Parent
+local reticle = UI.text(
+	"Reticle",
+	targetingGui,
+	UDim2.fromOffset(30, 30),
+	UDim2.new(0.5, -15, 0.5, -15),
+	"+",
+	24
+)
 reticle.TextXAlignment = Enum.TextXAlignment.Center
-local context =
-	UI.text("Context", gui, UDim2.fromOffset(360, 42), UDim2.new(0.5, -180, 0.5, 26), "", 17, true)
+local context = UI.text(
+	"Context",
+	targetingGui,
+	UDim2.fromOffset(360, 42),
+	UDim2.new(0.5, -180, 0.5, 26),
+	"",
+	17,
+	true
+)
 context.TextXAlignment, context.TextColor3 = Enum.TextXAlignment.Center, UI.jade
-local pullTrack = UI.frame("PullTrack", gui, UDim2.fromOffset(100, 3), UDim2.new(0.5, -50, 0.5, 22))
+local pullTrack =
+	UI.frame("PullTrack", targetingGui, UDim2.fromOffset(100, 3), UDim2.new(0.5, -50, 0.5, 22))
 pullTrack.Visible = false
 local pullFill = UI.rule(pullTrack, UDim2.new(), UDim2.fromScale(0, 1), UI.jade)
 local function sendForge()
@@ -399,6 +421,7 @@ highlight.Name, highlight.FillTransparency, highlight.OutlineColor = "AimFeedbac
 highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 highlight.Parent = workspace
 gui.Destroying:Connect(function()
+	targetingGui:Destroy()
 	marker:Destroy()
 	highlight:Destroy()
 end)
@@ -411,6 +434,66 @@ local function aim(): Vector3
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * 90, params)
 	return if hit then hit.Position else ray.Origin + ray.Direction * 90
 end
+local sourceCache: { BasePart } = {}
+local sourceHints: { [BasePart]: Highlight } = {}
+local sourceClock = -1
+local focusedSource: BasePart? = nil
+local function sourceTarget(): BasePart?
+	local runtime = workspace:FindFirstChild("GravityFoundryV2Runtime")
+	local root = player.Character
+		and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not runtime or not root or not state then
+		return nil
+	end
+	if os.clock() - sourceClock > 0.25 then
+		sourceClock = os.clock()
+		sourceCache = {}
+		for _, p in runtime:GetChildren() do
+			if p:IsA("BasePart") and p:GetAttribute("NodeKey") then
+				table.insert(sourceCache, p)
+				local h = sourceHints[p]
+				if not h then
+					h = Instance.new("Highlight")
+					h.Name, h.Adornee, h.DepthMode =
+						"RecoverableMetal", p, Enum.HighlightDepthMode.Occluded
+					h.FillTransparency, h.OutlineTransparency = 0.85, 0.25
+					h.FillColor, h.OutlineColor = UI.jade, UI.jade
+					h.Parent = workspace
+					sourceHints[p] = h
+				end
+				h.Enabled = (p.Position - root.Position).Magnitude <= state.reach + 8
+					and not p:GetAttribute("Depleted")
+					and not state.depleted[p:GetAttribute("NodeKey")]
+			end
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { player.Character }
+	local function pick(reach: number): BasePart?
+		return Targeting.pick(
+			sourceCache,
+			root.Position,
+			root.Position + workspace.CurrentCamera.CFrame.LookVector * 90,
+			reach,
+			function(p)
+				return not p:GetAttribute("Depleted")
+					and not state.depleted[p:GetAttribute("NodeKey")]
+			end,
+			function(p)
+				local hit = workspace:Raycast(root.Position, p.Position - root.Position, params)
+				return hit ~= nil and hit.Instance == p
+			end,
+			focusedSource
+		)
+	end
+	local target = pick(state.reach) or pick(state.reach + 8)
+	focusedSource = target
+	return target
+end
+local function pullAim(): Vector3
+	local target = sourceTarget()
+	return if target then target.Position else aim()
+end
 CAS:BindAction("V2Pull", function(_, s)
 	if open then
 		return Enum.ContextActionResult.Sink
@@ -418,7 +501,7 @@ CAS:BindAction("V2Pull", function(_, s)
 	held = s == Enum.UserInputState.Begin or s == Enum.UserInputState.Change
 	if held then
 		clock = 0
-		remote:FireServer("pull", aim())
+		remote:FireServer("pull", pullAim())
 	end
 	return Enum.ContextActionResult.Sink
 end, true, Enum.KeyCode.E, Enum.KeyCode.ButtonL2)
@@ -483,7 +566,7 @@ remote.OnClientEvent:Connect(function(s)
 		if p:IsA("BasePart") then
 			local key = p:GetAttribute("NodeKey")
 			if key then
-				p.LocalTransparencyModifier = if s.depleted[key] then 0.65 else 0
+				p.LocalTransparencyModifier = if s.depleted[key] then 1 else 0
 			end
 		end
 	end
@@ -504,8 +587,8 @@ local function updateState(s: any)
 	end
 	railHint.Text = if s.stored == 0
 		then "EMPTY / HOLD E TO LOAD"
-		elseif s.stored == s.capacity then "RAIL FULL / CLICK TO LAUNCH"
-		else "LOADED / CLICK TO LAUNCH"
+		elseif s.stored == s.capacity then "RAIL FULL / NEXT: " .. (s.nextMetal or "LIGHT")
+		else (s.nextMetal or "LIGHT") .. " READY / CLICK TO LAUNCH"
 end
 remote.OnClientEvent:Connect(updateState)
 local compactLayout: boolean? = nil
@@ -546,7 +629,7 @@ RunService.RenderStepped:Connect(function(dt)
 	markerClock += dt
 	if held and not open and clock > (if state and state.equipped == 2 then 0.65 else 0.85) then
 		clock = 0
-		remote:FireServer("pull", aim())
+		remote:FireServer("pull", pullAim())
 	end
 	pullTrack.Visible = held and not open
 	pullFill.Size = UDim2.fromScale(
@@ -575,8 +658,9 @@ RunService.RenderStepped:Connect(function(dt)
 	local hit = workspace:Raycast(cam.CFrame.Position, cam.CFrame.LookVector * 90, params)
 	context.Text = ""
 	highlight.Adornee = nil
-	if hit then
-		local p = hit.Instance
+	local source = sourceTarget()
+	if source or hit then
+		local p = source or (hit :: RaycastResult).Instance
 		local key = p:GetAttribute("NodeKey")
 		if key then
 			aimed = true
@@ -590,13 +674,22 @@ RunService.RenderStepped:Connect(function(dt)
 				elseif distance > state.reach then "MOVE CLOSER / "
 					.. math.ceil(distance)
 					.. " studs"
-				else (if p:GetAttribute("OneShotSource")
-					then "[ E ] HOLD / EXTRACT COUPLING"
+				elseif
+					p:GetAttribute("MetalClass") == "Heavy" and state.equipped ~= 2
+				then "HEAVY COMPONENT / REQUIRES INDUCTION"
+				elseif
+					state.stored == state.capacity
+				then "RAIL FULL / CLICK TO LAUNCH • resources still recoverable"
+				else (if p:GetAttribute("MetalClass") == "Heavy"
+					then "[ E ] EXTRACT HEAVY COMPONENT"
+					elseif p:GetAttribute("OneShotSource") then "[ E ] HOLD / EXTRACT COUPLING"
 					elseif
 						p:GetAttribute("Resource") == "Ferrite"
 					then "[ E ] HOLD / MINE FERRITE +2"
 					else "[ E ] HOLD / SALVAGE +5")
 			highlight.Adornee = p
+			highlight.FillTransparency = 0.7
+			highlight.OutlineColor = if distance > state.reach then UI.amber else UI.jade
 		elseif runtime then
 			local sentry = runtime:FindFirstChild("Inspection Sentry")
 			if sentry and p:IsDescendantOf(sentry) then
@@ -630,7 +723,8 @@ RunService.RenderStepped:Connect(function(dt)
 					and not p:GetAttribute("Depleted")
 					and not state.depleted[p:GetAttribute("NodeKey")]
 				then
-					local d = (cam.CFrame.Position - p.Position).Magnitude
+					local r = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+					local d = ((if r then r.Position else cam.CFrame.Position) - p.Position).Magnitude
 					if d < best then
 						nearest = p
 						best = d

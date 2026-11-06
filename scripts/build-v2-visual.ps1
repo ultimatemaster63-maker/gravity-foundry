@@ -35,13 +35,15 @@ try {
     if (!$display.SelectSingleNode("Item[Properties/string[@name='Name']='Atlas V4']") -or $display.SelectNodes(".//Item[@class='MeshPart']").Count -ne 115) { throw 'Atlas V4 display is missing or incomplete' }
     if ($StudioAcceptance) {
         $client = $scene.SelectSingleNode("/roblox/Item[@class='StarterPlayer']//Item[Properties/string[@name='Name']='GravityFoundryV2Client']")
-        $runner = $scene.CreateElement('Item')
-        $runner.SetAttribute('class','LocalScript')
-        $runner.SetAttribute('referent','RBX' + [guid]::NewGuid().ToString('N'))
-        $runner.InnerXml = '<Properties><string name="Name">StudioAcceptance</string><ProtectedString name="Source"></ProtectedString></Properties>'
-        $source = Get-Content -LiteralPath tests/V2Acceptance.client.luau -Raw -Encoding UTF8
-        $null = $runner.SelectSingleNode('Properties/ProtectedString').AppendChild($scene.CreateCDataSection($source))
-        $null = $client.AppendChild($runner)
+        foreach ($test in @('V2Acceptance','V2MotionAcceptance')) {
+            $runner = $scene.CreateElement('Item')
+            $runner.SetAttribute('class','LocalScript')
+            $runner.SetAttribute('referent','RBX' + [guid]::NewGuid().ToString('N'))
+            $runner.InnerXml = '<Properties><string name="Name">' + $test + '</string><ProtectedString name="Source"></ProtectedString></Properties>'
+            $source = Get-Content -LiteralPath "tests/$test.client.luau" -Raw -Encoding UTF8
+            $null = $runner.SelectSingleNode('Properties/ProtectedString').AppendChild($scene.CreateCDataSection($source))
+            $null = $client.AppendChild($runner)
+        }
     }
     $scene.Save([IO.Path]::GetFullPath($Output))
     Write-Output "Built visual V2 place: $Output"

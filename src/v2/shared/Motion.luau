@@ -1,9 +1,14 @@
 --!strict
 -- Editable, asset-free animation source. Times are seconds and angles are degrees.
 local Motion = {}
-Motion.pullTime = 0.58
+Motion.pullTime = 0.48
 Motion.releaseDelay = 0.09
 Motion.poses = {
+	stored = {
+		{ 0, 26, -24, 0.8 },
+		{ 0.10, 32, -30, 0.45 },
+		{ 0.28, 0, 0, 0 },
+	},
 	pull = {
 		{ 0, 0, 0, 0 },
 		{ 0.11, 58, -22, 0.55 },
@@ -65,18 +70,25 @@ function Motion.rail(tier: number, slot: number, t: number): CFrame
 	return CFrame.new(side * width, y + math.sin(t * 2.1 + slot) * 0.055, 0.9 + row * 0.45)
 		* CFrame.Angles(0, side * 0.13, side * 0.10 + math.sin(t * 1.7 + slot) * 0.025)
 end
-function Motion.pull(origin: CFrame, destination: CFrame, hand: Vector3, elapsed: number): CFrame
-	if elapsed < 0.12 then
-		local u = math.clamp(elapsed / 0.12, 0, 1)
+function Motion.pull(
+	origin: CFrame,
+	destination: CFrame,
+	hand: Vector3,
+	elapsed: number,
+	duration: number?
+): CFrame
+	if elapsed < 0.08 then
+		local u = math.clamp(elapsed / 0.08, 0, 1)
 		return origin
 			* CFrame.new(0, 0.16 * u, -0.25 * u)
 			* CFrame.Angles(0, 0, math.sin(u * math.pi) * 0.12)
 	end
-	local t = math.clamp((elapsed - 0.12) / (Motion.pullTime - 0.12), 0, 1)
-	t = t * t * (3 - 2 * t)
+	local t = math.clamp((elapsed - 0.08) / ((duration or Motion.pullTime) - 0.08), 0, 1)
+	t = 1 - (1 - t) ^ 2
 	local a = origin.Position + Vector3.new(0, 0.16, 0)
-	local b = hand + Vector3.new(0, 0.6, 0)
 	local c = destination.Position
+	-- Approach the storage lane from above rather than passing through the pilot.
+	local b = Vector3.new(c.X, math.max(a.Y, c.Y, hand.Y) + 1.4, c.Z - 1.2)
 	local pos = a * (1 - t) ^ 2 + b * (2 * (1 - t) * t) + c * t * t
 	return CFrame.new(pos) * origin.Rotation:Lerp(destination.Rotation, t)
 end
