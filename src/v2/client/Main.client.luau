@@ -4,242 +4,350 @@ local CAS = game:GetService("ContextActionService")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
+local UI = require(script.Parent.Instrument)
+local Objectives = require(script.Parent.Objectives)
 local player = Players.LocalPlayer
 local shared = game.ReplicatedStorage:WaitForChild("GravityFoundryShared")
 local remote = shared:WaitForChild("V2Action") :: RemoteEvent
 local Gear = require(shared.Gear)
 local gui = Instance.new("ScreenGui")
-gui.Name = "BreakerQuayHUD"
-gui.ResetOnSpawn = false
+gui.Name, gui.ResetOnSpawn, gui.DisplayOrder = "BreakerQuayHUD", false, 5
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = player:WaitForChild("PlayerGui")
-local cream, jade, ink, surface =
-	Color3.fromRGB(215, 211, 199),
-	Color3.fromRGB(131, 191, 178),
-	Color3.fromRGB(17, 26, 30),
-	Color3.fromRGB(29, 41, 46)
-local function panel(name: string, parent: Instance, size: UDim2, pos: UDim2): Frame
-	local f = Instance.new("Frame")
-	f.Name = name
-	f.Size = size
-	f.Position = pos
-	f.BorderSizePixel = 0
-	f.BackgroundColor3 = ink
-	f.Parent = parent
-	return f
-end
-local function label(
-	name: string,
-	parent: Instance,
-	size: UDim2,
-	pos: UDim2,
-	value: string,
-	fontSize: number?
-): TextLabel
-	local t = Instance.new("TextLabel")
-	t.Name = name
-	t.Size = size
-	t.Position = pos
-	t.BackgroundTransparency = 1
-	t.TextColor3 = cream
-	t.Font = Enum.Font.BuilderSans
-	t.TextSize = fontSize or 18
-	t.TextWrapped = true
-	t.Text = value
-	t.TextXAlignment = Enum.TextXAlignment.Left
-	t.Parent = parent
-	return t
-end
-local function button(
-	name: string,
-	parent: Instance,
-	size: UDim2,
-	pos: UDim2,
-	value: string,
-	callback: () -> ()
-): TextButton
-	local b = Instance.new("TextButton")
-	b.Name = name
-	b.Size = size
-	b.Position = pos
-	b.BackgroundColor3 = surface
-	b.BorderSizePixel = 0
-	b.TextColor3 = cream
-	b.TextSize = 18
-	b.Font = Enum.Font.BuilderSansBold
-	b.TextWrapped = true
-	b.Text = value
-	b.Parent = parent
-	b.Activated:Connect(callback)
-	return b
-end
-local objective = label(
-	"Objective",
-	gui,
-	UDim2.new(0.8, 0, 0, 48),
-	UDim2.new(0.1, 0, 0, 8),
-	"BREAKER QUAY • Hold E at a metal seam",
-	18
+local state: any = nil
+local selected, open, held, pending = 2, false, false, false
+local launched, aimed = false, false
+local messageUntil, clock, markerClock = 0, 0, 0
+local objectiveId = 0
+local objectivePanel =
+	UI.frame("ObjectiveTracker", gui, UDim2.fromOffset(440, 116), UDim2.fromOffset(24, 16))
+UI.rule(objectivePanel, UDim2.new(), UDim2.new(0, 3, 1, 0), UI.copper)
+local step = UI.text(
+	"Step",
+	objectivePanel,
+	UDim2.new(1, -32, 0, 20),
+	UDim2.fromOffset(16, 10),
+	"BREAKER QUAY  /  FIELD TRAINING  01",
+	13,
+	true
 )
-objective.TextXAlignment = Enum.TextXAlignment.Center
-local resources = label(
-	"Resources",
-	gui,
-	UDim2.fromOffset(210, 64),
-	UDim2.new(1, -226, 0, 72),
-	"SALVAGE 0\nFERRITE 0",
-	18
+step.TextColor3 = UI.jade
+local heading = UI.text(
+	"Heading",
+	objectivePanel,
+	UDim2.new(1, -32, 0, 30),
+	UDim2.fromOffset(16, 32),
+	"FIND RECOVERABLE METAL",
+	24,
+	true
 )
-resources.TextXAlignment = Enum.TextXAlignment.Right
-local health =
-	label("Health", gui, UDim2.fromOffset(200, 48), UDim2.fromOffset(16, 72), "INTEGRITY 100", 16)
-local slots = label(
-	"Slots",
-	gui,
-	UDim2.fromOffset(330, 36),
-	UDim2.new(0.5, -165, 1, -58),
-	"RUSTHAND  ▱ ▱",
-	18
-)
-slots.TextXAlignment = Enum.TextXAlignment.Center
-local feedback = label(
-	"Feedback",
-	gui,
-	UDim2.new(0.9, 0, 0, 40),
-	UDim2.new(0.05, 0, 1, -104),
-	"E / Pull   •   Click / Launch   •   B / Forge",
+local instruction = UI.text(
+	"Instruction",
+	objectivePanel,
+	UDim2.new(1, -32, 0, 42),
+	UDim2.fromOffset(16, 65),
+	"Aim at the exposed coupling on the winch left of spawn.",
 	16
 )
-feedback.TextXAlignment = Enum.TextXAlignment.Center
-for _, readout in { objective, resources, health, slots, feedback } do
-	readout.BackgroundColor3 = ink
-	readout.BackgroundTransparency = 0.12
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 10)
-	padding.PaddingRight = UDim.new(0, 10)
-	padding.Parent = readout
+instruction.TextColor3 = UI.muted
+local ledger = UI.frame("ResourceLedger", gui, UDim2.fromOffset(220, 74), UDim2.new(1, -244, 0, 16))
+UI.rule(ledger, UDim2.fromOffset(110, 12), UDim2.fromOffset(1, 50))
+UI.text(
+	"SalvageLabel",
+	ledger,
+	UDim2.fromOffset(96, 18),
+	UDim2.fromOffset(12, 10),
+	"SALVAGE",
+	13,
+	true
+).TextColor3 =
+	UI.muted
+UI.text(
+	"FerriteLabel",
+	ledger,
+	UDim2.fromOffset(90, 18),
+	UDim2.fromOffset(124, 10),
+	"FERRITE",
+	13,
+	true
+).TextColor3 =
+	UI.muted
+local salvage =
+	UI.text("Salvage", ledger, UDim2.fromOffset(96, 32), UDim2.fromOffset(12, 30), "0", 28, true)
+local ferrite =
+	UI.text("Ferrite", ledger, UDim2.fromOffset(90, 32), UDim2.fromOffset(124, 30), "0", 28, true)
+local health = UI.text(
+	"Integrity",
+	gui,
+	UDim2.fromOffset(150, 24),
+	UDim2.new(0, 24, 1, -92),
+	"INTEGRITY 100",
+	14,
+	true
+)
+local healthTrack =
+	UI.frame("IntegrityTrack", gui, UDim2.fromOffset(140, 3), UDim2.new(0, 24, 1, -65))
+local healthFill = UI.rule(healthTrack, UDim2.new(), UDim2.fromScale(1, 1), UI.jade)
+local rail = UI.frame("FieldRail", gui, UDim2.fromOffset(320, 76), UDim2.new(0.5, -160, 1, -100))
+local equipment = UI.text(
+	"Equipment",
+	rail,
+	UDim2.fromOffset(180, 24),
+	UDim2.fromOffset(16, 8),
+	"RUSTHAND",
+	16,
+	true
+)
+local capacity = UI.text(
+	"Capacity",
+	rail,
+	UDim2.fromOffset(100, 24),
+	UDim2.fromOffset(208, 8),
+	"0 / 2",
+	16,
+	true
+)
+capacity.TextXAlignment = Enum.TextXAlignment.Right
+local slotFrames: { Frame } = {}
+for i = 1, 4 do
+	local f = UI.frame(
+		"Slot" .. i,
+		rail,
+		UDim2.fromOffset(64, 12),
+		UDim2.fromOffset(16 + (i - 1) * 74, 39)
+	)
+	slotFrames[i] = f
 end
+local railHint = UI.text(
+	"RailHint",
+	rail,
+	UDim2.fromOffset(288, 18),
+	UDim2.fromOffset(16, 55),
+	"EMPTY  /  HOLD E TO LOAD",
+	12
+)
+railHint.TextColor3 = UI.muted
+local receipt =
+	UI.text("Receipt", gui, UDim2.fromOffset(420, 38), UDim2.new(0.5, -210, 1, -146), "", 18, true)
+receipt.TextXAlignment = Enum.TextXAlignment.Center
 local reticle =
-	label("Reticle", gui, UDim2.fromOffset(24, 24), UDim2.new(0.5, -12, 0.5, -12), "+", 24)
+	UI.text("Reticle", gui, UDim2.fromOffset(30, 30), UDim2.new(0.5, -15, 0.5, -15), "+", 24)
 reticle.TextXAlignment = Enum.TextXAlignment.Center
 local context =
-	label("Context", gui, UDim2.fromOffset(240, 36), UDim2.new(0.5, -120, 0.5, 22), "", 16)
-context.TextXAlignment = Enum.TextXAlignment.Center
-context.TextColor3 = jade
-local forge = panel("Forge", gui, UDim2.fromScale(0.94, 0.68), UDim2.fromScale(0.03, 0.16))
-forge.Visible = false
-label("Title", forge, UDim2.new(0.6, 0, 0, 42), UDim2.fromOffset(16, 8), "FORGE / MAINTENANCE", 24)
-local balance =
-	label("Balance", forge, UDim2.new(0.72, 0, 0, 36), UDim2.new(0.02, 0, 1, -42), "", 16)
-label("Divider", forge, UDim2.new(0.96, 0, 0, 1), UDim2.new(0.02, 0, 0, 54), "", 16).BackgroundColor3 =
-	jade
-local selected = 2
-local state: any = nil
-local open = false
-local held = false
-local pending = false
-local messageUntil = 0
+	UI.text("Context", gui, UDim2.fromOffset(360, 42), UDim2.new(0.5, -180, 0.5, 26), "", 17, true)
+context.TextXAlignment, context.TextColor3 = Enum.TextXAlignment.Center, UI.jade
+local pullTrack = UI.frame("PullTrack", gui, UDim2.fromOffset(100, 3), UDim2.new(0.5, -50, 0.5, 22))
+pullTrack.Visible = false
+local pullFill = UI.rule(pullTrack, UDim2.new(), UDim2.fromScale(0, 1), UI.jade)
+local function sendForge()
+	held = false
+	remote:FireServer(if open then "close" else "forge")
+end
+local forgeButton = UI.button(
+	"ForgeButton",
+	gui,
+	UDim2.fromOffset(158, 48),
+	UDim2.new(1, -182, 1, -76),
+	"B  /  FORGE",
+	sendForge
+)
+local shade = UI.frame("MenuShade", gui, UDim2.fromScale(1, 1), UDim2.new())
+shade.BackgroundTransparency, shade.Visible = 0.35, false
+local forge = UI.frame("Forge", shade, UDim2.fromOffset(840, 496), UDim2.fromScale(0.5, 0.5))
+forge.AnchorPoint = Vector2.new(0.5, 0.5)
+local forgeScale = Instance.new("UIScale")
+forgeScale.Parent = forge
+local hudScale = Instance.new("UIScale")
+hudScale.Parent = objectivePanel
+UI.rule(forge, UDim2.new(), UDim2.new(1, 0, 0, 4), UI.copper)
+UI.text(
+	"Eyebrow",
+	forge,
+	UDim2.fromOffset(600, 18),
+	UDim2.fromOffset(24, 18),
+	"BREAKER QUAY   /   MAINTENANCE TERMINAL  01",
+	13,
+	true
+).TextColor3 =
+	UI.jade
+UI.text(
+	"Title",
+	forge,
+	UDim2.fromOffset(500, 40),
+	UDim2.fromOffset(24, 38),
+	"FORGE / EQUIPMENT",
+	28,
+	true
+)
+UI.button("Close", forge, UDim2.fromOffset(80, 48), UDim2.new(1, -104, 0, 22), "CLOSE", function()
+	remote:FireServer("close")
+end)
+UI.rule(forge, UDim2.fromOffset(24, 92), UDim2.fromOffset(792, 1))
+UI.text(
+	"FrameLabel",
+	forge,
+	UDim2.fromOffset(170, 24),
+	UDim2.fromOffset(24, 108),
+	"FRAME CATALOGUE",
+	13,
+	true
+).TextColor3 =
+	UI.muted
+local rustButton: TextButton
+local inductionButton: TextButton
+local action: TextButton
 local preview: Model? = nil
+local previewSelection = 0
 local viewport = Instance.new("ViewportFrame")
-viewport.Name = "EquipmentPreview"
-viewport.Size = UDim2.fromScale(0.40, 0.64)
-viewport.Position = UDim2.fromScale(0.26, 0.18)
-viewport.BackgroundColor3 = surface
-viewport.BorderSizePixel = 0
-viewport.Ambient = Color3.fromRGB(170, 175, 175)
-viewport.LightColor = Color3.new(1, 1, 1)
+viewport.Name, viewport.Size, viewport.Position =
+	"EquipmentPreview", UDim2.fromOffset(290, 278), UDim2.fromOffset(212, 136)
+viewport.BackgroundColor3, viewport.BorderSizePixel = UI.surface, 0
+viewport.Ambient, viewport.LightColor = Color3.fromRGB(190, 190, 180), Color3.fromRGB(255, 244, 224)
+viewport.LightDirection = Vector3.new(-1, -1, -1)
 viewport.Parent = forge
 local camera = Instance.new("Camera")
 camera.CFrame = CFrame.lookAt(Vector3.new(3, 2, 4), Vector3.zero)
+camera.FieldOfView = 40
 camera.Parent = viewport
 viewport.CurrentCamera = camera
-local title = label(
+local previewWorld = Instance.new("WorldModel")
+previewWorld.Parent = viewport
+local title = UI.text(
 	"EquipmentName",
 	forge,
-	UDim2.new(0.29, 0, 0, 42),
-	UDim2.fromScale(0.69, 0.2),
+	UDim2.fromOffset(288, 40),
+	UDim2.fromOffset(526, 130),
 	"INDUCTION",
-	22
+	26,
+	true
 )
-local details = label(
-	"EquipmentDetails",
+local subtitle = UI.text(
+	"EquipmentDescription",
 	forge,
-	UDim2.fromScale(0.29, 0.39),
-	UDim2.fromScale(0.69, 0.32),
-	"",
+	UDim2.fromOffset(286, 38),
+	UDim2.fromOffset(526, 170),
+	"Twin copper coils. Heavy clamps unlocked.",
 	16
 )
-local action: TextButton
-local rustButton: TextButton
-local inductionButton: TextButton
+subtitle.TextColor3 = UI.muted
+local comparison =
+	UI.text("Comparison", forge, UDim2.fromOffset(286, 116), UDim2.fromOffset(526, 218), "", 18)
+local recipe = UI.text(
+	"Recipe",
+	forge,
+	UDim2.fromOffset(286, 44),
+	UDim2.fromOffset(526, 338),
+	"50 Salvage  +  6 Ferrite",
+	18,
+	true
+)
+local requirements =
+	UI.text("Requirements", forge, UDim2.fromOffset(286, 24), UDim2.fromOffset(526, 366), "", 14)
+requirements.TextColor3 = UI.amber
+local balance =
+	UI.text("Balance", forge, UDim2.fromOffset(750, 24), UDim2.fromOffset(24, 458), "", 14)
+balance.TextColor3 = UI.muted
+UI.rule(forge, UDim2.fromOffset(24, 448), UDim2.fromOffset(792, 1))
+UI.text(
+	"PreviewNote",
+	forge,
+	UDim2.fromOffset(290, 24),
+	UDim2.fromOffset(212, 416),
+	"FIELD ASSEMBLY / LIVE EQUIPMENT",
+	12,
+	true
+).TextColor3 =
+	UI.muted
 local function refresh()
 	if not state then
 		return
 	end
-	if preview then
-		preview:Destroy()
+	if selected ~= previewSelection then
+		if preview then
+			preview:Destroy()
+		end
+		preview = Gear.build(selected)
+		preview.Parent = previewWorld
+		previewSelection = selected
 	end
-	preview = Gear.build(selected)
-	preview.Parent = viewport
 	title.Text = if selected == 1 then "RUSTHAND" else "INDUCTION"
-	details.Text = if selected == 1
-		then "Salvaged single coil\n\n2 metal slots\n18-stud reach\n36 damage\n\nOwned"
-		else "Twin copper coil pack\n\n4 metal slots • 2 → 4\n24-stud reach • +6\n72 damage • ×2\n25% faster extraction\n\n50 Salvage + 6 Ferrite"
-	rustButton.Text = "RUSTHAND\n" .. (if state.equipped == 1 then "Equipped" else "Owned")
-	inductionButton.Text = "INDUCTION\n"
+	subtitle.Text = if selected == 1
+		then "Salvaged single coil. Your first magnetic tool."
+		else "Twin copper coils. Heavy clamps unlocked."
+	comparison.Text = if selected == 1
+		then "FIELD SLOTS     2\nPULL REACH      18 studs\nLAUNCH HIT       36 damage\nEXTRACTION      Standard"
+		else "FIELD SLOTS     2  →  4\nPULL REACH      18  →  24 studs\nLAUNCH HIT       36  →  72 damage\nEXTRACTION      25% faster"
+	rustButton.Text = "01  RUSTHAND\n" .. (if state.equipped == 1 then "EQUIPPED" else "OWNED")
+	inductionButton.Text = "02  INDUCTION\n"
 		.. (
-			if state.equipped == 2 then "Equipped" elseif state.owned then "Owned" else "50 S + 6 F"
+			if state.equipped == 2
+				then "EQUIPPED"
+				elseif state.owned then "OWNED"
+				elseif state.salvage >= 50 and state.ferrite >= 6 then "READY TO FORGE"
+				else "LOCKED / RECIPE"
 		)
+	rustButton.BackgroundColor3 = if selected == 1 then Color3.fromRGB(52, 76, 72) else UI.surface
+	inductionButton.BackgroundColor3 = if selected == 2
+		then Color3.fromRGB(52, 76, 72)
+		else UI.surface
+	recipe.Text = if selected == 1 or state.owned
+		then "OWNED  /  FREE TO EQUIP"
+		else "50 Salvage  +  6 Ferrite"
+	requirements.Text = if selected == 1 or state.owned
+		then "Change frames freely at this bench."
+		else "Scrap + target hits / red Ferrite seams"
 	if pending then
-		action.Text = "Fitting…"
+		action.Text = "FITTING…"
 	elseif state.equipped == selected then
-		action.Text = "Equipped"
+		action.Text = "EQUIPPED"
 	elseif selected == 1 or state.owned then
-		action.Text = "Equip " .. title.Text
+		action.Text = "EQUIP " .. title.Text
 	elseif state.salvage < 50 then
-		action.Text = "Need " .. (50 - state.salvage) .. " Salvage"
+		action.Text = "NEED " .. (50 - state.salvage) .. " SALVAGE"
 	elseif state.ferrite < 6 then
-		action.Text = "Need " .. (6 - state.ferrite) .. " Ferrite"
+		action.Text = "NEED " .. (6 - state.ferrite) .. " FERRITE"
 	else
-		action.Text = "Forge Induction"
+		action.Text = "FORGE INDUCTION"
 	end
-	action.BackgroundColor3 = if action.Text == "Forge Induction"
-			or action.Text:sub(1, 5) == "Equip"
-		then Color3.fromRGB(53, 91, 82)
-		else surface
-	balance.Text = "Salvage "
-		.. state.salvage
-		.. "   Ferrite "
-		.. state.ferrite
-		.. "  |  Session progress"
+	local ready = not pending
+		and state.equipped ~= selected
+		and (selected == 1 or state.owned or (state.salvage >= 50 and state.ferrite >= 6))
+	action.BackgroundColor3 = if ready then UI.jade else UI.surface
+	action.TextColor3 = if ready then UI.ink else UI.muted
+	balance.Text = string.format(
+		"AVAILABLE  /  %d Salvage   ·   %d Ferrite                         SESSION PROGRESS",
+		state.salvage,
+		state.ferrite
+	)
 end
-rustButton = button(
+rustButton = UI.button(
 	"Rusthand",
 	forge,
-	UDim2.new(0.21, 0, 0, 60),
-	UDim2.fromScale(0.02, 0.20),
-	"RUSTHAND",
+	UDim2.fromOffset(164, 76),
+	UDim2.fromOffset(24, 144),
+	"",
 	function()
 		selected = 1
 		refresh()
 	end
 )
-inductionButton = button(
+inductionButton = UI.button(
 	"Induction",
 	forge,
-	UDim2.new(0.21, 0, 0, 60),
-	UDim2.fromScale(0.02, 0.42),
-	"INDUCTION",
+	UDim2.fromOffset(164, 76),
+	UDim2.fromOffset(24, 232),
+	"",
 	function()
 		selected = 2
 		refresh()
 	end
 )
-action = button(
+action = UI.button(
 	"PrimaryAction",
 	forge,
-	UDim2.new(0.29, 0, 0, 56),
-	UDim2.fromScale(0.69, 0.74),
-	"Forge Induction",
+	UDim2.fromOffset(286, 48),
+	UDim2.fromOffset(526, 394),
+	"FORGE INDUCTION",
 	function()
 		if not state or pending or state.equipped == selected then
 			return
@@ -258,29 +366,21 @@ action = button(
 		end)
 	end
 )
-local function close()
-	held = false
-	remote:FireServer("close")
-end
-button("Close", forge, UDim2.fromOffset(70, 40), UDim2.new(1, -86, 0, 8), "Close", close)
-label(
-	"PreviewHint",
-	forge,
-	UDim2.new(0.4, 0, 0, 32),
-	UDim2.fromScale(0.26, 0.84),
-	"Same equipment used on your character",
-	14
-)
-button(
-	"ForgeButton",
-	gui,
-	UDim2.fromOffset(110, 44),
-	UDim2.new(0, 16, 1, -64),
-	"B  FORGE",
-	function()
-		remote:FireServer(if open then "close" else "forge")
-	end
-)
+local marker = Instance.new("BillboardGui")
+marker.Name, marker.Size, marker.StudsOffset, marker.AlwaysOnTop =
+	"ObjectiveMarker", UDim2.fromOffset(180, 54), Vector3.new(0, 4, 0), true
+marker.Parent = player:WaitForChild("PlayerGui")
+local markerText = UI.text("Destination", marker, UDim2.fromScale(1, 1), UDim2.new(), "", 15, true)
+markerText.TextXAlignment = Enum.TextXAlignment.Center
+markerText.BackgroundColor3, markerText.BackgroundTransparency = UI.ink, 0.1
+local highlight = Instance.new("Highlight")
+highlight.Name, highlight.FillTransparency, highlight.OutlineColor = "AimFeedback", 1, UI.jade
+highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+highlight.Parent = workspace
+gui.Destroying:Connect(function()
+	marker:Destroy()
+	highlight:Destroy()
+end)
 local function aim(): Vector3
 	local c = workspace.CurrentCamera
 	local v = c.ViewportSize
@@ -296,20 +396,21 @@ CAS:BindAction("V2Pull", function(_, s)
 	end
 	held = s == Enum.UserInputState.Begin or s == Enum.UserInputState.Change
 	if held then
+		clock = 0
 		remote:FireServer("pull", aim())
 	end
 	return Enum.ContextActionResult.Sink
 end, true, Enum.KeyCode.E, Enum.KeyCode.ButtonL2)
 CAS:BindAction("V2Launch", function(_, s)
 	if not open and s == Enum.UserInputState.Begin then
+		launched = state ~= nil and state.stored > 0 or launched
 		remote:FireServer("launch", aim())
 	end
 	return Enum.ContextActionResult.Sink
 end, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
 CAS:BindAction("V2Forge", function(_, s)
 	if s == Enum.UserInputState.Begin then
-		held = false
-		remote:FireServer(if open then "close" else "forge")
+		sendForge()
 	end
 	return Enum.ContextActionResult.Sink
 end, false, Enum.KeyCode.B, Enum.KeyCode.ButtonY)
@@ -318,100 +419,215 @@ CAS:SetTitle("V2Launch", "LAUNCH")
 CAS:SetPosition("V2Pull", UDim2.new(1, -170, 1, -160))
 CAS:SetPosition("V2Launch", UDim2.new(1, -80, 1, -230))
 remote.OnClientEvent:Connect(function(s)
+	local previous = state
 	state = s
 	pending = false
 	open = s.forge
-	forge.Visible = open
+	shade.Visible = open
+	objectivePanel.Visible = not open
+	rail.Visible = not open
+	ledger.Visible = not open
+	context.Visible = not open
+	reticle.Visible = not open
+	forgeButton.Visible = not open
 	if open then
 		held = false
 		UIS.MouseBehavior = Enum.MouseBehavior.Default
+		refresh()
 	end
-	resources.Text = string.format("SALVAGE %d\nFERRITE %d", s.salvage, s.ferrite)
-	local markers = {}
-	for i = 1, s.capacity do
-		markers[i] = if i <= s.stored then "■" else "□"
-	end
-	slots.Text = (if s.equipped == 2 then "INDUCTION" else "RUSTHAND")
-		.. "  "
-		.. table.concat(markers, " ")
-		.. "  "
-		.. s.stored
-		.. "/"
-		.. s.capacity
-	if s.kills > 0 then
-		objective.Text = "QUAY SECURED • Refit at the Forge or challenge the returning sentry"
-	elseif s.owned then
-		objective.Text =
-			"INDUCTION READY • Test your stronger launch against the sentry beyond the crane"
-	elseif s.hits == 0 then
-		objective.Text = if s.stored == 0
-			then "01 / Damaged winch left of spawn • Aim at the copper coupling and hold E"
-			else "02 / Aim at the amber target and click to launch"
-	elseif s.salvage < 50 then
-		objective.Text = "03 / Earn Salvage • "
-			.. s.salvage
-			.. " / 50 • Extract and practise launching"
-	elseif s.ferrite < 6 then
-		objective.Text = "04 / Mine the red Ferrite seams • " .. s.ferrite .. " / 6"
-	else
-		objective.Text = "05 / Visit the Forge beside spawn • B to fabricate Induction"
+	if previous then
+		if s.salvage ~= previous.salvage then
+			UI.flash(salvage, UI.jade)
+		end
+		if s.ferrite ~= previous.ferrite then
+			UI.flash(ferrite, UI.copper)
+		end
+		if s.equipped ~= previous.equipped then
+			UI.flash(equipment, UI.jade)
+		end
 	end
 	if s.message then
-		feedback.Text = s.message
-		messageUntil = os.clock() + 4
+		receipt.Text = s.message
+		messageUntil = os.clock() + 3.5
+		UI.flash(
+			receipt,
+			if s.message:find("hit") or s.message:find("defeated") then UI.amber else UI.jade
+		)
 	end
-	local world = workspace:FindFirstChild("GravityFoundryV2Runtime")
-	if world then
-		for _, p in world:GetChildren() do
-			if p:IsA("BasePart") and p:GetAttribute("NodeKey") then
-				local key = p:GetAttribute("NodeKey")
+	local runtime = workspace:FindFirstChild("GravityFoundryV2Runtime")
+	for _, p in (if runtime then runtime:GetChildren() else {}) do
+		if p:IsA("BasePart") then
+			local key = p:GetAttribute("NodeKey")
+			if key then
 				p.LocalTransparencyModifier = if s.depleted[key] then 0.65 else 0
 			end
 		end
 	end
-	if open then
-		refresh()
-	end
 end)
-local clock = 0
+local function updateState(s: any)
+	salvage.Text = tostring(s.salvage)
+	ferrite.Text = tostring(s.ferrite)
+	equipment.Text = if s.equipped == 2 then "INDUCTION / MK.02" else "RUSTHAND / MK.01"
+	capacity.Text = string.format("%d / %d", s.stored, s.capacity)
+	for i, f in slotFrames do
+		f.Visible = i <= s.capacity
+		f.Size = UDim2.fromOffset(if s.capacity == 2 then 138 else 64, 12)
+		f.Position = UDim2.fromOffset(16 + (i - 1) * (if s.capacity == 2 then 150 else 74), 39)
+		UI.tween(
+			f,
+			{ BackgroundColor3 = if i <= s.stored then UI.jade else Color3.fromRGB(61, 76, 80) }
+		)
+	end
+	railHint.Text = if s.stored == 0
+		then "EMPTY / HOLD E TO LOAD"
+		elseif s.stored == s.capacity then "RAIL FULL / CLICK TO LAUNCH"
+		else "LOADED / CLICK TO LAUNCH"
+end
+remote.OnClientEvent:Connect(updateState)
+local compactLayout: boolean? = nil
+local function layout(size: Vector2)
+	local compact = size.Y < 560
+	if compact ~= compactLayout then
+		compactLayout = compact
+		forge.Size = UDim2.fromOffset(840, if compact then 346 else 496)
+		forge.Eyebrow.Visible = not compact
+		forge.Title.Position = UDim2.fromOffset(24, if compact then 10 else 38)
+		forge.Close.Position = UDim2.new(1, -104, 0, if compact then 8 else 22)
+		forge.FrameLabel.Visible = not compact
+		rustButton.Position = UDim2.fromOffset(24, if compact then 78 else 144)
+		inductionButton.Position = UDim2.fromOffset(24, if compact then 166 else 232)
+		viewport.Position = UDim2.fromOffset(212, if compact then 70 else 136)
+		viewport.Size = UDim2.fromOffset(290, if compact then 248 else 278)
+		title.Position = UDim2.fromOffset(526, if compact then 64 else 130)
+		subtitle.Position = UDim2.fromOffset(526, if compact then 104 else 170)
+		comparison.Position = UDim2.fromOffset(526, if compact then 145 else 218)
+		comparison.Size = UDim2.fromOffset(286, if compact then 92 else 116)
+		recipe.Position = UDim2.fromOffset(526, if compact then 234 else 338)
+		recipe.Size = UDim2.fromOffset(286, if compact then 30 else 44)
+		requirements.Visible = not compact
+		action.Position = UDim2.fromOffset(526, if compact then 276 else 394)
+		balance.Visible = not compact
+		forge.PreviewNote.Visible = not compact
+		for _, child in forge:GetChildren() do
+			if child.Name == "Rule" and child:IsA("Frame") and child.Position.Y.Offset > 0 then
+				child.Visible = not compact
+			end
+		end
+	end
+	forgeScale.Scale =
+		math.min(1, (size.X - 24) / 840, (size.Y - 24) / (if compact then 346 else 496))
+end
 RunService.RenderStepped:Connect(function(dt)
 	clock += dt
+	markerClock += dt
 	if held and not open and clock > (if state and state.equipped == 2 then 0.65 else 0.85) then
 		clock = 0
 		remote:FireServer("pull", aim())
 	end
+	pullTrack.Visible = held and not open
+	pullFill.Size = UDim2.fromScale(
+		math.clamp(clock / (if state and state.equipped == 2 then 0.65 else 0.85), 0, 1),
+		1
+	)
 	local c = player.Character
 	local h = c and c:FindFirstChildOfClass("Humanoid")
 	if h then
-		health.Text = "INTEGRITY " .. math.ceil(h.Health)
+		health.Text = "INTEGRITY  " .. math.ceil(h.Health)
+		healthFill.Size = UDim2.fromScale(math.clamp(h.Health / h.MaxHealth, 0, 1), 1)
 	end
-	if not open and state then
-		local cam = workspace.CurrentCamera
-		local params = RaycastParams.new()
-		params.FilterDescendantsInstances = { c }
-		local hit = workspace:Raycast(cam.CFrame.Position, cam.CFrame.LookVector * 90, params)
-		context.Text = ""
-		if hit then
-			local p = hit.Instance
-			local key = p:GetAttribute("NodeKey")
-			if key then
-				context.Text = if state.depleted[key]
-					then "Reforming • " .. math.ceil(state.depleted[key]) .. "s"
-					else "Hold E • " .. tostring(p:GetAttribute("Resource"))
-			elseif
-				p:IsDescendantOf(
-					workspace.GravityFoundryV2Runtime:FindFirstChild("Inspection Sentry")
-				)
-			then
-				context.Text = "SENTRY " .. state.enemyHP .. " / 72"
+	local cam = workspace.CurrentCamera
+	local size = cam.ViewportSize
+	layout(size)
+	hudScale.Scale = if size.X < 900 then 0.82 else 1
+	ledger.Position = UDim2.new(1, -244, 0, if size.X < 800 then 120 else 16)
+	if not state or open then
+		marker.Enabled = false
+		highlight.Adornee = nil
+		return
+	end
+	local runtime = workspace:FindFirstChild("GravityFoundryV2Runtime")
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { c }
+	local hit = workspace:Raycast(cam.CFrame.Position, cam.CFrame.LookVector * 90, params)
+	context.Text = ""
+	highlight.Adornee = nil
+	if hit then
+		local p = hit.Instance
+		local key = p:GetAttribute("NodeKey")
+		if key then
+			aimed = true
+			local r = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local distance = if r then (r.Position - p.Position).Magnitude else 999
+			context.Text = if state.depleted[key] or p:GetAttribute("Depleted")
+				then "SOURCE DEPLETED / find another"
+				elseif distance > state.reach then "MOVE CLOSER / "
+					.. math.ceil(distance)
+					.. " studs"
+				else (if p:GetAttribute("OneShotSource")
+					then "[ E ] HOLD / EXTRACT COUPLING"
+					elseif
+						p:GetAttribute("Resource") == "Ferrite"
+					then "[ E ] HOLD / MINE FERRITE +2"
+					else "[ E ] HOLD / SALVAGE +5")
+			highlight.Adornee = p
+		elseif runtime then
+			local sentry = runtime:FindFirstChild("Inspection Sentry")
+			if sentry and p:IsDescendantOf(sentry) then
+				context.Text = "SENTRY / " .. state.enemyHP .. " HP · CLICK TO LAUNCH"
+				highlight.Adornee = sentry
 			end
 		end
 	end
+	local id, head, body, destination = Objectives.describe(state, aimed, launched)
+	if id ~= objectiveId then
+		objectiveId = id
+		UI.flash(heading, UI.jade)
+	end
+	heading.Text, instruction.Text = head, body
+	heading.TextSize = if #head > 27 then 21 else 24
+	step.Text = string.format("BREAKER QUAY  /  FIELD TRAINING  %02d / 08", id)
+	if markerClock > 0.25 then
+		markerClock = 0
+		local nearest: BasePart? = nil
+		local best = math.huge
+		for _, p in (if runtime then runtime:GetDescendants() else {}) do
+			if p:IsA("BasePart") then
+				local matches = p.Name:find(destination, 1, true) ~= nil
+					or (
+						destination == "Practice target"
+						and p.Name:lower():find("target", 1, true) ~= nil
+					)
+				if
+					matches
+					and not p:GetAttribute("Depleted")
+					and not state.depleted[p:GetAttribute("NodeKey")]
+				then
+					local d = (cam.CFrame.Position - p.Position).Magnitude
+					if d < best then
+						nearest = p
+						best = d
+					end
+				end
+			end
+		end
+		marker.Adornee = nearest
+		marker.Enabled = nearest ~= nil
+		markerText.Text = string.upper(
+			if destination == "Forge bench"
+				then "FORGE"
+				elseif destination == "Practice target" then "LAUNCH TARGET"
+				elseif destination == "Sentry hull" then "INSPECTION SENTRY"
+				else destination
+		) .. "\n" .. math.ceil(best) .. " STUDS"
+	end
 	if os.clock() > messageUntil then
-		feedback.Text = "E / Pull   •   Click / Launch   •   B / Forge"
+		receipt.Text = ""
 	end
 end)
 GuiService.MenuOpened:Connect(function()
+	held = false
+end)
+UIS.WindowFocusReleased:Connect(function()
 	held = false
 end)
 remote:FireServer("state")

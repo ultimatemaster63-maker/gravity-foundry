@@ -37,6 +37,12 @@
           "$className": "Folder",
           "Main": {
             "$path": "src/v2/client/Main.client.luau"
+          },
+          "Instrument": {
+            "$path": "src/v2/client/Instrument.luau"
+          },
+          "Objectives": {
+            "$path": "src/v2/client/Objectives.luau"
           }
         }
       }
