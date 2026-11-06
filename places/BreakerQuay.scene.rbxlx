@@ -1,5 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
-<roblox xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
   <External>null</External>
   <External>nil</External>
   <Item class="Workspace" referent="RBX759A61FCCA6D4CF29629A90D968FF3F9">
@@ -135,8 +134,8 @@
         <token name="AcquisitionMethod">0</token>
         <bool name="Decoration">false</bool>
         <float name="GrassLength">0.699999988</float>
-        <BinaryString name="MaterialColors">AAAAAAAAan8/P39rf2Y/ilY+j35fi21PZmxvZbDqw8faiVpHOi4kHh4lZlw76JxKc3trhHta
-gcLgc4RKxr21zq2UlJSM</BinaryString>
+        <BinaryString name="MaterialColors"><![CDATA[AAAAAAAAan8/P39rf2Y/ilY+j35fi21PZmxvZbDqw8faiVpHOi4kHh4lZlw76JxKc3trhHta
+gcLgc4RKxr21zq2UlJSM]]></BinaryString>
         <SharedString name="Materials">leDEa27wHRPaBssaK0OoqQ==</SharedString>
         <BinaryString name="PhysicsGrid">AgMAAAAAAAAAAAAAAAA=</BinaryString>
         <BinaryString name="SmoothGrid">AQU=</BinaryString>
@@ -350,8 +349,8 @@ gcLgc4RKxr21zq2UlJSM</BinaryString>
             <R22>1</R22>
           </CFrame>
         </OptionalCoordinateFrame>
-        <BinaryString name="AttributesSerialize">AQAAAA4AAABSQlhfUmVpbXBvcnRJZAIkAAAAMmY1NTQxOTUtOTBhMi00ZDViLTk5ZTctMmI2
-ZjgwMmZkZjU4</BinaryString>
+        <BinaryString name="AttributesSerialize"><![CDATA[AQAAAA4AAABSQlhfUmVpbXBvcnRJZAIkAAAAMmY1NTQxOTUtOTBhMi00ZDViLTk5ZTctMmI2
+ZjgwMmZkZjU4]]></BinaryString>
         <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
         <bool name="DefinesCapabilities">false</bool>
         <UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
@@ -42706,9 +42705,9 @@ YzdmMWM0NDRl</BinaryString>
           <float name="ScaleFactor">1</float>
           <SharedString name="SlimHash">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
           <OptionalCoordinateFrame name="WorldPivotData" />
-          <BinaryString name="AttributesSerialize">AgAAAAoAAABNb3VudEpvaW50Ag0AAABSaWdodExvd2VyQXJtBgAAAFNvdXJjZQJHAAAAUHJl
+          <BinaryString name="AttributesSerialize"><![CDATA[AgAAAAoAAABNb3VudEpvaW50Ag0AAABSaWdodExvd2VyQXJtBgAAAFNvdXJjZQJHAAAAUHJl
 c2VydmVkIFJ1c3RoYW5kVjItUjE1LUN1ZmZGaXQtVGVzdCAvIG1lYXN1cmVkIGZpdHRlZCBt
-ZXNoIHRyYW5zZm9ybXM=</BinaryString>
+ZXNoIHRyYW5zZm9ybXM=]]></BinaryString>
           <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
           <bool name="DefinesCapabilities">false</bool>
           <UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
@@ -47493,10 +47492,10 @@ ZXNoIHRyYW5zZm9ybXM=</BinaryString>
       <float name="ShadowSoftness">0.5</float>
       <token name="Technology">1</token>
       <string name="TimeOfDay">14:00:00</string>
-      <BinaryString name="AttributesSerialize">BQAAABQAAABSQlhfQmFja3VwQnJpZ2h0bmVzcwUAAIA/HgAAAFJCWF9CYWNrdXBFeHBvc3Vy
+      <BinaryString name="AttributesSerialize"><![CDATA[BQAAABQAAABSQlhfQmFja3VwQnJpZ2h0bmVzcwUAAIA/HgAAAFJCWF9CYWNrdXBFeHBvc3Vy
 ZUNvbXBlbnNhdGlvbgUAAAAAIQAAAFJCWF9MaWdodGluZ0NvbXBhdGliaWxpdHlNaWdyYXRl
 ZAMBJgAAAFJCWF9MaWdodGluZ1RlY2hub2xvZ3lVbmlmaWVkTWlncmF0aW9uAwEgAAAAUkJY
-X09yaWdpbmFsVGVjaG5vbG9neU9uRmlsZUxvYWQEAgAAAA==</BinaryString>
+X09yaWdpbmFsVGVjaG5vbG9neU9uRmlsZUxvYWQEAgAAAA==]]></BinaryString>
       <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
       <bool name="DefinesCapabilities">false</bool>
       <UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>

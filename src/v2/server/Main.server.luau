@@ -179,6 +179,7 @@ end
 local enemyHP, enemyGeneration, respawnAt = 72, 1, 0
 local enemyHitAt, defeatedAt, aimUntil = -10, -10, 0
 local enemyAim: Vector3? = nil
+local sentryYaw, sentryFiredAt = 0, -10
 local participants: { [Player]: boolean } = {}
 local states: { [Player]: any } = {}
 local lastAttack, lastBroadcast = 0, 0
@@ -569,7 +570,14 @@ RunService.Heartbeat:Connect(function(dt)
 				sync(p)
 			end
 			for i, metal in s.held do
-				local desired = r.CFrame * Motion.rail(s.equipped, i, now)
+				-- Bounded inertial lag keeps the field rack readable during strafing.
+				local velocity = r.CFrame:VectorToObjectSpace(r.AssemblyLinearVelocity)
+				local lag = Vector3.new(
+					math.clamp(-velocity.X * 0.018, -0.35, 0.35),
+					math.clamp(-velocity.Y * 0.012, -0.2, 0.2),
+					math.clamp(-velocity.Z * 0.018, -0.35, 0.35)
+				)
+				local desired = r.CFrame * CFrame.new(lag) * Motion.rail(s.equipped, i, now)
 				local capture = s.captures[metal]
 				if capture and now - capture.time < Motion.pullTime then
 					local hand = p.Character
@@ -584,6 +592,9 @@ RunService.Heartbeat:Connect(function(dt)
 						now - capture.time
 					)
 				else
+					if capture then
+						animate(p, "stored", metal.Position, metal, s.equipped)
+					end
 					s.captures[metal] = nil
 					metal.CFrame = metal.CFrame:Lerp(desired, 1 - math.exp(-14 * dt))
 				end
@@ -605,17 +616,27 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	local pos = enemyOrigin + Vector3.new(0, math.sin(now * 1.8) * 0.12, 0)
 	local angle = math.sin(now * 0.65) * 0.15
+	local charge = 0
 	if enemyAim and now < aimUntil then
 		local delta = enemyAim - pos
 		angle = math.atan2(delta.X, delta.Z)
+		charge = math.clamp((now - (aimUntil - 1.7)) / 1, 0, 1)
 	end
+	local turn = math.atan2(math.sin(angle - sentryYaw), math.cos(angle - sentryYaw))
+	sentryYaw += turn * (1 - math.exp(-7 * dt))
+	local recoil = math.exp(-math.max(0, now - sentryFiredAt) * 12)
+		* math.sin(math.max(0, now - sentryFiredAt) * 20)
 	local kick = math.exp(-math.max(0, now - enemyHitAt) * 14)
 		* math.sin((now - enemyHitAt) * 32)
 		* 0.2
 	local fall = if enemyHP == 0 then math.clamp((now - defeatedAt) / 0.42, 0, 1) else 0
 	enemy:PivotTo(
 		CFrame.new(pos - Vector3.new(0, fall * 1.5, 0))
-			* CFrame.Angles(fall * 0.7, angle, kick + fall * 0.5)
+			* CFrame.Angles(
+				fall * 0.7 - charge * 0.08 + recoil * 0.18,
+				sentryYaw,
+				kick + fall * 0.5
+			)
 	)
 	enemy:SetAttribute(
 		"MotionState",
@@ -663,6 +684,7 @@ RunService.Heartbeat:Connect(function(dt)
 				if enemyHP <= 0 then
 					return
 				end
+				sentryFiredAt = os.clock()
 				local rr = root(victim :: Player)
 				if rr and rr.Position.Z < -10 and (rr.Position - locked).Magnitude < 3 then
 					local params = RaycastParams.new()

@@ -339,6 +339,80 @@ function Dressing.build(part: any)
 	for _, x in { -25, -20, -15 } do
 		decor("Overhead bus bracket", Vector3.new(0.25, 1, 1), CFrame.new(x, 9.6, 19), steel)
 	end
+	-- Compact separator behind the three existing Ferrite seams. The exposed
+	-- stock remains the target; decorative machinery never intercepts a pull.
+	decor(
+		"Separator concrete plinth",
+		Vector3.new(10, 0.3, 6),
+		CFrame.new(12, -0.35, -7),
+		ceramic,
+		Enum.Material.Concrete
+	)
+	for _, x in { 7.5, 16.5 } do
+		decor(
+			"Separator bearing pedestal",
+			Vector3.new(0.8, 5.5, 3.2),
+			CFrame.new(x, 2.4, -8),
+			steel
+		)
+		decor("Separator load foot", Vector3.new(1.7, 0.35, 4), CFrame.new(x, -0.05, -8), steel)
+		for _, y in { 0.8, 2, 3.2 } do
+			decor(
+				"Pedestal service bolt",
+				Vector3.new(0.22, 0.22, 0.14),
+				CFrame.new(x, y, -6.3),
+				copper
+			)
+		end
+	end
+	local drum =
+		decor("Ferrite separator drum", Vector3.new(8, 3.8, 3.8), CFrame.new(12, 3.7, -8.2), steel)
+	drum.Shape = Enum.PartType.Cylinder
+	for _, x in { 8.5, 15.5 } do
+		decor(
+			"Separator drive collar",
+			Vector3.new(0.35, 4.1, 4.1),
+			CFrame.new(x, 3.7, -8.2),
+			copper
+		).Shape =
+			Enum.PartType.Cylinder
+	end
+	decor("Separator hopper throat", Vector3.new(5, 1.4, 2.4), CFrame.new(12, 6.1, -8.2), orange)
+	for _, side in { -1, 1 } do
+		decor(
+			"Hopper sloped cheek",
+			Vector3.new(0.25, 2.1, 3.5),
+			CFrame.new(12 + side * 2.9, 7, -8.2) * CFrame.Angles(0, 0, -side * 0.3),
+			orange
+		)
+	end
+	for _, x in { 10.2, 12, 13.8 } do
+		decor(
+			"Ferrite discharge chute",
+			Vector3.new(1.3, 0.18, 2.5),
+			CFrame.new(x, 2.1, -6.9) * CFrame.Angles(-0.35, 0, 0),
+			copper
+		)
+		decor("Stock retaining jaw", Vector3.new(1.6, 0.25, 0.35), CFrame.new(x, 0.1, -3.45), steel)
+	end
+	for i = 1, 4 do
+		decor(
+			"Separator ventilation grille",
+			Vector3.new(3.2, 0.12, 0.15),
+			CFrame.new(12, 2.5 + i * 0.28, -6.25),
+			ceramic
+		)
+	end
+	local lamp = decor(
+		"Separator inspection lamp",
+		Vector3.new(3.5, 0.12, 0.45),
+		CFrame.new(12, 5.55, -5.9),
+		Color3.fromRGB(225, 210, 176),
+		Enum.Material.Neon
+	)
+	local taskLight = Instance.new("PointLight")
+	taskLight.Color, taskLight.Brightness, taskLight.Range = lamp.Color, 0.5, 10
+	taskLight.Parent = lamp
 	-- Ground-level guide strips remain non-queryable so magnetic targeting stays clear.
 	for _, z in { 5, 10, 15 } do
 		bay(

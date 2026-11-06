@@ -1,6 +1,15 @@
 # V2 production verification — 6 November 2026
 
 Canonical playable file: `build/GravityFoundryV2.rbxlx`.
+
+## Atlas V4 integration and follow-up pass
+
+Atlas V4 now replaces the old showcase in the tracked scene: 115 anchored, noncolliding, non-queryable meshes, seven material colours recovered from the existing GLB, and a lowered plaque. Native import used Upload to Roblox disabled. The rebuilt canonical file was reopened and played successfully; V4 and its colours persisted. Earlier Blender assets remain intact.
+
+Live Studio inspection covered third-person front/side Forge views, B opening the Forge, movement across the nearby floor, E extracting scrap and Ferrite, storage, a mouse click consuming stored metal, and Sentry detection/attack damage. This was focused inspection, not a complete progression playthrough. The optional scripted progression runner was blocked by Studio Network capability restrictions; Induction purchase and Sentry defeat were not reverified.
+
+Follow-up changes add a bounded inertial offset to storage, a storage-arrival pulse, full-duration extraction beams, smoother Sentry turning with charge/recoil motion, and a compact separator behind the existing Ferrite seams. The separator was inspected in play and Ferrite remained extractable. Final StyLua, Selene (zero diagnostics), and visual Rojo build passed. Extended Luau tools remain unavailable as described below. Windows build XML reads explicitly use UTF-8 to preserve UI symbols.
+
 Rebuild with `powershell -File scripts/build-v2-visual.ps1` from the repository root. It combines Rojo-owned V2 code with tracked `places/BreakerQuay.scene.rbxlx`; guards reject missing imported environment, fitted equipment or Atlas display. Code-only `rojo build v2.project.json` is a diagnostic build and omits Studio-owned art.
 
 ## Delivered

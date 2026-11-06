@@ -78,10 +78,10 @@ local function beam(p: Player, metal: BasePart?)
 	line.FaceCamera, line.Segments = true, 8
 	line.CurveSize0, line.CurveSize1 = 0.5, -0.5
 	line.Parent = effects
-	Debris:AddItem(line, 0.48)
-	Debris:AddItem(b, 0.50)
+	Debris:AddItem(line, Motion.pullTime + 0.02)
+	Debris:AddItem(b, Motion.pullTime + 0.04)
 end
-local function impact(pos: Vector3, hit: boolean)
+local function impact(pos: Vector3, hit: boolean, tint: Color3?)
 	if #effects:GetChildren() > 24 then
 		return
 	end
@@ -92,7 +92,7 @@ local function impact(pos: Vector3, hit: boolean)
 	f.CFrame = CFrame.new(pos)
 	f.Anchored, f.CanCollide, f.CanQuery, f.CanTouch = true, false, false, false
 	f.Material = Enum.Material.Neon
-	f.Color = if hit then Color3.fromRGB(230, 183, 92) else Color3.fromRGB(159, 173, 173)
+	f.Color = tint or (if hit then Color3.fromRGB(230, 183, 92) else Color3.fromRGB(159, 173, 173))
 	f.Parent = effects
 	local tween = game:GetService("TweenService"):Create(
 		f,
@@ -103,6 +103,12 @@ local function impact(pos: Vector3, hit: boolean)
 	Debris:AddItem(f, 0.24)
 end
 remote.OnClientEvent:Connect(function(event)
+	if event.kind == "stored" then
+		if event.metal and event.metal.Parent then
+			impact(event.metal.Position, false, jade)
+		end
+		return
+	end
 	if event.kind == "impact" then
 		impact(event.position, event.hit)
 		return
