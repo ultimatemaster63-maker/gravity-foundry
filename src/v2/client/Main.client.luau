@@ -419,6 +419,7 @@ markerText.BackgroundColor3, markerText.BackgroundTransparency = UI.ink, 0.1
 local highlight = Instance.new("Highlight")
 highlight.Name, highlight.FillTransparency, highlight.OutlineColor = "AimFeedback", 1, UI.jade
 highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+highlight.FillColor, highlight.Enabled = UI.jade, false
 highlight.Parent = workspace
 gui.Destroying:Connect(function()
 	targetingGui:Destroy()
@@ -438,6 +439,18 @@ local sourceCache: { BasePart } = {}
 local sourceHints: { [BasePart]: Highlight } = {}
 local sourceClock = -1
 local focusedSource: BasePart? = nil
+local function sourceStatus(p: BasePart, root: BasePart): string
+	return Targeting.status(
+		p,
+		root.Position,
+		state.reach,
+		state.equipped,
+		state.stored,
+		state.capacity,
+		state.depleted[p:GetAttribute("NodeKey")] ~= nil,
+		Targeting.visible(p, root.Position + Vector3.new(0, 1.5, 0), player.Character, sourceCache)
+	)
+end
 local function sourceTarget(): BasePart?
 	local runtime = workspace:FindFirstChild("GravityFoundryV2Runtime")
 	local root = player.Character
@@ -467,32 +480,37 @@ local function sourceTarget(): BasePart?
 			end
 		end
 	end
-	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = { player.Character }
-	local function pick(reach: number): BasePart?
+	local selectionCamera = workspace.CurrentCamera
+	local function pick(reach: number, available: boolean): BasePart?
 		return Targeting.pick(
 			sourceCache,
-			root.Position,
-			root.Position + workspace.CurrentCamera.CFrame.LookVector * 90,
+			selectionCamera.CFrame.Position,
+			selectionCamera.CFrame.Position + selectionCamera.CFrame.LookVector * 90,
 			reach,
 			function(p)
 				return not p:GetAttribute("Depleted")
-					and not state.depleted[p:GetAttribute("NodeKey")]
+					and (not available or sourceStatus(p, root) == "READY")
 			end,
 			function(p)
-				local hit = workspace:Raycast(root.Position, p.Position - root.Position, params)
-				return hit ~= nil and hit.Instance == p
+				return not available
+					or Targeting.visible(
+						p,
+						root.Position + Vector3.new(0, 1.5, 0),
+						player.Character,
+						sourceCache
+					)
 			end,
-			focusedSource
+			focusedSource,
+			root.Position
 		)
 	end
-	local target = pick(state.reach) or pick(state.reach + 8)
+	local target = pick(state.reach, true) or pick(state.reach + 8, false)
 	focusedSource = target
 	return target
 end
-local function pullAim(): Vector3
+local function pullAim(): any
 	local target = sourceTarget()
-	return if target then target.Position else aim()
+	return if target then { node = target:GetAttribute("NodeKey") } else aim()
 end
 CAS:BindAction("V2Pull", function(_, s)
 	if open then
@@ -649,6 +667,7 @@ RunService.RenderStepped:Connect(function(dt)
 	ledger.Position = UDim2.new(1, -244, 0, if size.X < 800 then 120 else 16)
 	if not state or open then
 		marker.Enabled = false
+		highlight.Enabled = false
 		highlight.Adornee = nil
 		return
 	end
@@ -657,29 +676,22 @@ RunService.RenderStepped:Connect(function(dt)
 	params.FilterDescendantsInstances = { c }
 	local hit = workspace:Raycast(cam.CFrame.Position, cam.CFrame.LookVector * 90, params)
 	context.Text = ""
+	highlight.Enabled = false
 	highlight.Adornee = nil
 	local source = sourceTarget()
 	if source or hit then
 		local p = source or (hit :: RaycastResult).Instance
 		local key = p:GetAttribute("NodeKey")
-		if key then
+		if key and source then
 			aimed = true
 			local r = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
-			local distance = if r then (r.Position - p.Position).Magnitude else 999
-			context.Text = if p:GetAttribute("Depleted")
-				then "COUPLING RECOVERED / find another source"
-				elseif state.depleted[key] then "SOURCE COOLING / " .. math.ceil(
-					state.depleted[key]
-				) .. "s"
-				elseif distance > state.reach then "MOVE CLOSER / "
-					.. math.ceil(distance)
-					.. " studs"
-				elseif
-					p:GetAttribute("MetalClass") == "Heavy" and state.equipped ~= 2
-				then "HEAVY COMPONENT / REQUIRES INDUCTION"
-				elseif
-					state.stored == state.capacity
-				then "RAIL FULL / CLICK TO LAUNCH • resources still recoverable"
+			local status = if r then sourceStatus(p :: BasePart, r) else "UNAVAILABLE"
+			context.Text = if status ~= "READY"
+				then (if status == "STORAGE FULL"
+					then "STORAGE FULL — LAUNCH METAL"
+					elseif status == "RECHARGING" then "SOURCE RECHARGING"
+					elseif status == "OBSTRUCTED" then "SOURCE BLOCKED — MOVE AROUND"
+					else status)
 				else (if p:GetAttribute("MetalClass") == "Heavy"
 					then "[ E ] EXTRACT HEAVY COMPONENT"
 					elseif p:GetAttribute("OneShotSource") then "[ E ] HOLD / EXTRACT COUPLING"
@@ -688,13 +700,15 @@ RunService.RenderStepped:Connect(function(dt)
 					then "[ E ] HOLD / MINE FERRITE +2"
 					else "[ E ] HOLD / SALVAGE +5")
 			highlight.Adornee = p
-			highlight.FillTransparency = 0.7
-			highlight.OutlineColor = if distance > state.reach then UI.amber else UI.jade
+			highlight.Enabled = true
+			highlight.FillTransparency = 0.9
+			highlight.OutlineColor = if status ~= "READY" then UI.amber else UI.jade
 		elseif runtime then
 			local sentry = runtime:FindFirstChild("Inspection Sentry")
 			if sentry and p:IsDescendantOf(sentry) then
 				context.Text = "SENTRY / " .. state.enemyHP .. " HP · CLICK TO LAUNCH"
 				highlight.Adornee = sentry
+				highlight.Enabled = true
 			end
 		end
 	end

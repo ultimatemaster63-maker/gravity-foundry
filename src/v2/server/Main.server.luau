@@ -464,12 +464,16 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 	if s.forge then
 		return
 	end
+	local exactPull = action == "pull" and type(aim) == "table" and type(aim.node) == "string"
 	if
-		typeof(aim) ~= "Vector3"
-		or aim.X ~= aim.X
-		or aim.Y ~= aim.Y
-		or aim.Z ~= aim.Z
-		or aim.Magnitude > 100000
+		not exactPull
+		and (
+			typeof(aim) ~= "Vector3"
+			or aim.X ~= aim.X
+			or aim.Y ~= aim.Y
+			or aim.Z ~= aim.Z
+			or aim.Magnitude > 100000
+		)
 	then
 		return
 	end
@@ -484,13 +488,23 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		for _, d in deposits do
 			table.insert(candidates, d.part)
 		end
-		local selected = Targeting.pick(candidates, r.Position, aim, reach, function(source)
-			return not source:GetAttribute("Depleted")
-				and now >= (s.cooldowns[source:GetAttribute("NodeKey")] or 0)
-		end, function(source)
-			local hit = sight(p, r.Position, source.Position - r.Position)
-			return hit ~= nil and hit.Instance == source
-		end)
+		local fieldOrigin = r.Position + Vector3.new(0, 1.5, 0)
+		local selected: BasePart? = nil
+		if exactPull then
+			for _, source in candidates do
+				if source:GetAttribute("NodeKey") == aim.node then
+					selected = source
+					break
+				end
+			end
+		else
+			selected = Targeting.pick(candidates, r.Position, aim, reach, function(source)
+				return not source:GetAttribute("Depleted")
+					and now >= (s.cooldowns[source:GetAttribute("NodeKey")] or 0)
+			end, function(source)
+				return Targeting.visible(source, fieldOrigin, p.Character, candidates)
+			end)
+		end
 		for _, d in deposits do
 			if d.part == selected then
 				chosen = d
@@ -502,15 +516,26 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			return
 		end
 		local d = chosen
-		if d.part:GetAttribute("MetalClass") == "Heavy" and s.equipped ~= 2 then
-			sync(p, "Heavy machinery requires Induction • refit at the Forge")
-			return
-		end
-		if
-			(d.part:GetAttribute("OneShotSource") or d.part:GetAttribute("MetalClass") == "Heavy")
-			and #s.held >= capacity
-		then
-			sync(p, "Launch stored metal first • this component needs a free field slot")
+		local status = Targeting.status(
+			d.part,
+			r.Position,
+			reach,
+			s.equipped,
+			#s.held,
+			capacity,
+			now < (s.cooldowns[d.key] or 0),
+			Targeting.visible(d.part, fieldOrigin, p.Character, candidates)
+		)
+		if status ~= "READY" then
+			sync(
+				p,
+				status
+					.. (
+						if status == "STORAGE FULL"
+							then " • launch metal before extracting"
+							else " • " .. d.part.Name
+					)
+			)
 			return
 		end
 		if d.part:GetAttribute("OneShotSource") then
