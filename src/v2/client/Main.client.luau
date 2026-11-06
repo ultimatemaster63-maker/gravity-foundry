@@ -4,6 +4,9 @@ local CAS = game:GetService("ContextActionService")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
+local StarterGui = game:GetService("StarterGui")
+StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 local UI = require(script.Parent.Instrument)
 local Objectives = require(script.Parent.Objectives)
 local player = Players.LocalPlayer
@@ -17,6 +20,7 @@ gui.Parent = player:WaitForChild("PlayerGui")
 local state: any = nil
 local selected, open, held, pending = 2, false, false, false
 local launched, aimed = false, false
+local launchedAt = -10
 local messageUntil, clock, markerClock = 0, 0, 0
 local objectiveId = 0
 local objectivePanel =
@@ -404,6 +408,7 @@ end, true, Enum.KeyCode.E, Enum.KeyCode.ButtonL2)
 CAS:BindAction("V2Launch", function(_, s)
 	if not open and s == Enum.UserInputState.Begin then
 		launched = state ~= nil and state.stored > 0 or launched
+		launchedAt = os.clock()
 		remote:FireServer("launch", aim())
 	end
 	return Enum.ContextActionResult.Sink
@@ -578,7 +583,8 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 	end
-	local id, head, body, destination = Objectives.describe(state, aimed, launched)
+	local id, head, body, destination =
+		Objectives.describe(state, aimed, launched, launched and os.clock() - launchedAt < 1)
 	if id ~= objectiveId then
 		objectiveId = id
 		UI.flash(heading, UI.jade)

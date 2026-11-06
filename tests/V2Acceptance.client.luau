@@ -113,6 +113,19 @@ local ok, err = pcall(function()
 	launch(Vector3.new(15, 4, -36))
 	check(latest.enemyHP == 0 and latest.kills == 1, "Induction defeats sentry with one heavy hit")
 	check(latest.salvage >= 25, "enemy reward credited to participant")
+	local ui = p.PlayerGui:FindFirstChild("BreakerQuayHUD")
+	check(ui ~= nil, "new HUD exists")
+	if ui then
+		check(ui.ObjectiveTracker.Heading.Text == "QUAY SECURED", "onboarding reaches completion")
+		check(
+			ui.ResourceLedger.Salvage.Text == tostring(latest.salvage),
+			"HUD shows confirmed Salvage"
+		)
+		check(
+			ui.FieldRail.Capacity.Text == latest.stored .. " / " .. latest.capacity,
+			"HUD tracks storage"
+		)
+	end
 	print("V2 ACCEPTANCE COMPLETE", passed)
 	workspace:SetAttribute("V2AcceptancePassed", passed)
 end)

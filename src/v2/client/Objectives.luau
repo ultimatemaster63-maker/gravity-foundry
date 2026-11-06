@@ -4,7 +4,8 @@ local Objectives = {}
 function Objectives.describe(
 	s: any,
 	aimed: boolean,
-	launched: boolean
+	launched: boolean,
+	inFlight: boolean?
 ): (number, string, string, string)
 	if s.owned then
 		if s.kills > 0 then
@@ -44,6 +45,11 @@ function Objectives.describe(
 			"VISIT THE FORGE",
 			"Follow the Forge marker. Press B at the bench to fabricate Induction.",
 			"Forge bench"
+	elseif inFlight then
+		return 4,
+			"HIT A TARGET TO EARN SALVAGE",
+			"Metal in flight. A confirmed target hit earns 10 Salvage.",
+			"Practice target"
 	elseif s.stored > 0 then
 		return 3,
 			"LEFT CLICK TO LAUNCH",
