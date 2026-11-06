@@ -143,6 +143,39 @@ for i = 1, 4 do
 		steel
 	)
 end
+-- Industrial sensor crown and stabiliser arms articulate as part of the body.
+enemyPart("Sensor crown", Vector3.new(2.4, 0.45, 1.4), Vector3.new(0, 1.7, 0.2), steel)
+enemyPart("Crown ceramic cap", Vector3.new(1.7, 0.18, 1.1), Vector3.new(0, 1.98, 0.2), cream)
+for _, side in { -1, 1 } do
+	enemyPart(
+		"Sensor side bearing",
+		Vector3.new(0.4, 0.9, 0.9),
+		Vector3.new(side * 1.65, 0.65, 1.15),
+		copper,
+		Enum.PartType.Cylinder
+	)
+	enemyPart(
+		"Stabiliser outrigger",
+		Vector3.new(1.8, 0.45, 0.7),
+		Vector3.new(side * 3.3, -1.3, -0.1),
+		steel
+	)
+	enemyPart("Stabiliser shoe", Vector3.new(0.8, 0.35, 1.5), Vector3.new(side * 4, -1.6, 0), cream)
+	enemyPart(
+		"Field coil housing",
+		Vector3.new(0.35, 1.4, 1.4),
+		Vector3.new(side * 2.9, 0, 0),
+		steel,
+		Enum.PartType.Cylinder
+	)
+	enemyPart(
+		"Field coil copper ring",
+		Vector3.new(0.18, 1.05, 1.05),
+		Vector3.new(side * 3.1, 0, 0),
+		copper,
+		Enum.PartType.Cylinder
+	)
+end
 local enemyHP, enemyGeneration, respawnAt = 72, 1, 0
 local enemyHitAt, defeatedAt, aimUntil = -10, -10, 0
 local enemyAim: Vector3? = nil
