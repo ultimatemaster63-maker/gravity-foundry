@@ -1,6 +1,6 @@
 param(
-    [Parameter(Mandatory=$true)][string]$Scenery,
-    [string]$Output = 'build/GravityFoundryV2-Stage4-Playable.rbxlx'
+    [string]$Scenery = 'places/BreakerQuay.scene.rbxlx',
+    [string]$Output = 'build/GravityFoundryV2.rbxlx'
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent

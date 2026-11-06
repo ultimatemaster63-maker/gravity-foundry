@@ -4,6 +4,20 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Economy = require(script.Parent.Economy)
 local Gear = require(game.ReplicatedStorage.GravityFoundryShared.Gear)
+local Motion = require(game.ReplicatedStorage.GravityFoundryShared.Motion)
+local motion = Instance.new("RemoteEvent")
+motion.Name = "V2Motion"
+motion.Parent = game.ReplicatedStorage.GravityFoundryShared
+local function animate(p: Player, kind: string, target: Vector3?, metal: BasePart?, tier: number)
+	motion:FireAllClients({
+		actor = p,
+		kind = kind,
+		target = target,
+		metal = metal,
+		tier = tier,
+		time = workspace:GetServerTimeNow(),
+	})
+end
 local arena = require(script.Parent.World).build()
 local part, world = arena.part, arena.world
 local remote = Instance.new("RemoteEvent")
@@ -98,6 +112,8 @@ for _, side in { -1, 1 } do
 	enemyPart("Lower strut", Vector3.new(0.4, 2, 0.4), Vector3.new(side * 1, -2, 0), steel)
 end
 local enemyHP, enemyGeneration, respawnAt = 72, 1, 0
+local enemyHitAt, defeatedAt, aimUntil = -10, -10, 0
+local enemyAim: Vector3? = nil
 local participants: { [Player]: boolean } = {}
 local states: { [Player]: any } = {}
 local lastAttack, lastBroadcast = 0, 0
@@ -162,30 +178,22 @@ local function equip(p: Player)
 		old:Destroy()
 	end
 	local model = Gear.build(s.equipped)
-	model:PivotTo(hand.CFrame)
-	for _, piece in model:GetDescendants() do
-		if piece:IsA("BasePart") then
-			piece.Anchored = false
-			piece.CanCollide = false
-			piece.CanQuery = false
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = hand
-			w.Part1 = piece
-			w.Parent = piece
-		end
-	end
+	Gear.mount(model, hand, c:FindFirstChild("RightLowerArm") :: BasePart?)
 	model.Parent = c
+	animate(p, "equip", nil, nil, s.equipped)
 end
 local function clear(s: any)
 	for _, p in s.held do
 		p:Destroy()
 	end
 	s.held = {}
+	s.captures = {}
 end
 local function join(p: Player)
 	local s = {
 		ledger = Economy.new(),
 		held = {},
+		captures = {},
 		cooldowns = {},
 		generations = {},
 		lastPull = 0,
@@ -202,11 +210,17 @@ local function join(p: Player)
 		clear(s)
 		s.forge = false
 		c:WaitForChild("HumanoidRootPart")
-		c:WaitForChild("RightHand", 5)
+		c:WaitForChild("RightHand", 15)
 		equip(p)
 		sync(p)
 	end
 	p.CharacterAdded:Connect(character)
+	p.CharacterAppearanceLoaded:Connect(function(c)
+		if p.Character == c and states[p] then
+			equip(p)
+			sync(p)
+		end
+	end)
 	if p.Character then
 		task.spawn(character, p.Character)
 	end
@@ -352,6 +366,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		s.cooldowns[d.key] = now + d.regrow
 		s.generations[d.key] = (s.generations[d.key] or 0) + 1
 		Economy.claim(s.ledger, d.key .. ":" .. s.generations[d.key], d.kind, d.amount)
+		local captured: BasePart? = nil
 		if #s.held < capacity then
 			local metal = part("Loaded metal", Vector3.new(1.2, 0.45, 1), d.part.CFrame, copper)
 			if d.part:GetAttribute("OneShotSource") then
@@ -372,8 +387,12 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 				l.Range = 3
 				l.Parent = a
 			end
+			captured = metal
+			metal:SetAttribute("CapturedAt", workspace:GetServerTimeNow())
+			s.captures[metal] = { time = now, origin = metal.CFrame }
 			table.insert(s.held, metal)
 		end
+		animate(p, "pull", d.part.Position, captured, s.equipped)
 		sync(
 			p,
 			"+"
@@ -400,16 +419,35 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		local metal = table.remove(s.held, 1)
 		local hit = sight(p, origin, delta.Unit * 90)
 		local destination = if hit then hit.Position else origin + delta.Unit * 90
-		metal.CFrame = CFrame.new(origin)
-		local travel = (destination - origin).Magnitude / 110
+		s.captures[metal] = nil
+		animate(p, "launch", destination, nil, s.equipped)
+		metal:SetAttribute("Launched", true)
+		local travel = math.max(0.10, (destination - metal.Position).Magnitude / 120)
 		local damage = if s.equipped == 2 then 72 else 36
 		TweenService:Create(
 			metal,
-			TweenInfo.new(travel, Enum.EasingStyle.Linear),
+			TweenInfo.new(
+				travel,
+				Enum.EasingStyle.Quad,
+				Enum.EasingDirection.In,
+				0,
+				false,
+				Motion.releaseDelay
+			),
 			{ CFrame = CFrame.new(destination) }
 		):Play()
-		task.delay(travel, function()
+		task.delay(travel + Motion.releaseDelay, function()
 			metal:Destroy()
+			motion:FireAllClients({
+				kind = "impact",
+				position = destination,
+				hit = hit ~= nil
+					and (
+						hit.Instance == arena.target
+						or hit.Instance == arena.targetCore
+						or hit.Instance:IsDescendantOf(enemy)
+					),
+			})
 			if states[p] ~= s then
 				return
 			end
@@ -425,16 +463,22 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			elseif hit and hit.Instance:IsDescendantOf(enemy) and enemyHP > 0 then
 				participants[p] = true
 				enemyHP = math.max(0, enemyHP - damage)
+				enemyHitAt = os.clock()
 				eye.Color = Color3.fromRGB(255, 225, 175)
 				sync(p, "Sentry hit • " .. damage .. " damage")
 				if enemyHP == 0 then
+					defeatedAt = os.clock()
 					respawnAt = os.clock() + 15
-					for _, v in enemy:GetChildren() do
-						if v:IsA("BasePart") then
-							v.Transparency = 1
-							v.CanQuery = false
+					task.delay(0.42, function()
+						if enemyHP == 0 then
+							for _, v in enemy:GetChildren() do
+								if v:IsA("BasePart") then
+									v.Transparency = 1
+									v.CanQuery = false
+								end
+							end
 						end
-					end
+					end)
 					for contributor in participants do
 						local cs = states[contributor]
 						if cs then
@@ -460,12 +504,24 @@ RunService.Heartbeat:Connect(function(dt)
 				sync(p)
 			end
 			for i, metal in s.held do
-				local side = if i % 2 == 1 then -1 else 1
-				local row = math.floor((i - 1) / 2)
-				local desired = r.CFrame
-					* CFrame.new(side * (2 + 0.4 * row), 1.1 + row * 0.8, 1.4)
-					* CFrame.Angles(0, 0, side * 0.15)
-				metal.CFrame = metal.CFrame:Lerp(desired, 1 - math.exp(-10 * dt))
+				local desired = r.CFrame * Motion.rail(s.equipped, i, now)
+				local capture = s.captures[metal]
+				if capture and now - capture.time < Motion.pullTime then
+					local hand = p.Character
+						and (
+							p.Character:FindFirstChild("RightHand")
+							or p.Character:FindFirstChild("Right Arm")
+						)
+					metal.CFrame = Motion.pull(
+						capture.origin,
+						desired,
+						if hand and hand:IsA("BasePart") then hand.Position else r.Position,
+						now - capture.time
+					)
+				else
+					s.captures[metal] = nil
+					metal.CFrame = metal.CFrame:Lerp(desired, 1 - math.exp(-14 * dt))
+				end
 			end
 		elseif #s.held > 0 then
 			clear(s)
@@ -482,6 +538,24 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 		end
 	end
+	local pos = enemyOrigin + Vector3.new(0, math.sin(now * 1.8) * 0.12, 0)
+	local angle = math.sin(now * 0.65) * 0.15
+	if enemyAim and now < aimUntil then
+		local delta = enemyAim - pos
+		angle = math.atan2(delta.X, delta.Z)
+	end
+	local kick = math.exp(-math.max(0, now - enemyHitAt) * 14)
+		* math.sin((now - enemyHitAt) * 32)
+		* 0.2
+	local fall = if enemyHP == 0 then math.clamp((now - defeatedAt) / 0.42, 0, 1) else 0
+	enemy:PivotTo(
+		CFrame.new(pos - Vector3.new(0, fall * 1.5, 0))
+			* CFrame.Angles(fall * 0.7, angle, kick + fall * 0.5)
+	)
+	enemy:SetAttribute(
+		"MotionState",
+		if enemyHP == 0 then "defeated" elseif now < aimUntil then "committed attack" else "scan"
+	)
 	enemy:SetAttribute("Health", enemyHP)
 	if enemyHP > 0 and now - lastAttack > 4 then
 		local victim: Player? = nil
@@ -505,6 +579,7 @@ RunService.Heartbeat:Connect(function(dt)
 				return
 			end
 			local locked = r.Position
+			enemyAim, aimUntil = locked, now + 1.7
 			local origin = hull.Position
 			eye.Color = Color3.fromRGB(215, 165, 75)
 			local line = part(

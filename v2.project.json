@@ -11,6 +11,9 @@
         "$className": "Folder",
         "Gear": {
           "$path": "src/v2/shared/Gear.luau"
+        },
+        "Motion": {
+          "$path": "src/v2/shared/Motion.luau"
         }
       }
     },
@@ -43,6 +46,9 @@
           },
           "Objectives": {
             "$path": "src/v2/client/Objectives.luau"
+          },
+          "Presentation": {
+            "$path": "src/v2/client/Presentation.client.luau"
           }
         }
       }
