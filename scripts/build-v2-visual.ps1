@@ -1,6 +1,7 @@
 param(
     [string]$Scenery = 'places/BreakerQuay.scene.rbxlx',
-    [string]$Output = 'build/GravityFoundryV2.rbxlx'
+    [string]$Output = 'build/GravityFoundryV2.rbxlx',
+    [switch]$StudioAcceptance
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
@@ -32,6 +33,16 @@ try {
     if (!$quay -or !$template -or !$display) { throw 'Canonical build is missing authored art or fitted equipment' }
     if ($template.SelectNodes(".//Item[@class='MeshPart']").Count -ne 32) { throw 'Rusthand mesh template changed unexpectedly' }
     if (!$display.SelectSingleNode("Item[Properties/string[@name='Name']='Atlas V4']") -or $display.SelectNodes(".//Item[@class='MeshPart']").Count -ne 115) { throw 'Atlas V4 display is missing or incomplete' }
+    if ($StudioAcceptance) {
+        $client = $scene.SelectSingleNode("/roblox/Item[@class='StarterPlayer']//Item[Properties/string[@name='Name']='GravityFoundryV2Client']")
+        $runner = $scene.CreateElement('Item')
+        $runner.SetAttribute('class','LocalScript')
+        $runner.SetAttribute('referent','RBX' + [guid]::NewGuid().ToString('N'))
+        $runner.InnerXml = '<Properties><string name="Name">StudioAcceptance</string><ProtectedString name="Source"></ProtectedString></Properties>'
+        $source = Get-Content -LiteralPath tests/V2Acceptance.client.luau -Raw -Encoding UTF8
+        $null = $runner.SelectSingleNode('Properties/ProtectedString').AppendChild($scene.CreateCDataSection($source))
+        $null = $client.AppendChild($runner)
+    }
     $scene.Save([IO.Path]::GetFullPath($Output))
     Write-Output "Built visual V2 place: $Output"
 } finally { Pop-Location }
