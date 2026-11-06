@@ -8,8 +8,8 @@ Push-Location $projectRoot
 try {
     & "$env:USERPROFILE/.rokit/bin/rojo.exe" build v2.project.json -o build/V2-Code.rbxlx
     if ($LASTEXITCODE -ne 0) { throw 'Rojo build failed' }
-    [xml]$scene = Get-Content -LiteralPath $Scenery -Raw
-    [xml]$code = Get-Content -LiteralPath build/V2-Code.rbxlx -Raw
+    [xml]$scene = Get-Content -LiteralPath $Scenery -Raw -Encoding UTF8
+    [xml]$code = Get-Content -LiteralPath build/V2-Code.rbxlx -Raw -Encoding UTF8
     # Replace only the three mapped code folders; preserve Studio scenery and settings.
     foreach ($mapping in @(
         @('ReplicatedStorage','GravityFoundryShared'),
@@ -31,7 +31,7 @@ try {
     $display = $scene.SelectSingleNode("/roblox/Item[@class='Workspace']/Item[Properties/string[@name='Name']='Tidemark Atlas - Experimental Display']")
     if (!$quay -or !$template -or !$display) { throw 'Canonical build is missing authored art or fitted equipment' }
     if ($template.SelectNodes(".//Item[@class='MeshPart']").Count -ne 32) { throw 'Rusthand mesh template changed unexpectedly' }
-    if ($display.SelectNodes(".//Item[@class='MeshPart']").Count -ne 122) { throw 'Atlas display mesh count changed unexpectedly' }
+    if (!$display.SelectSingleNode("Item[Properties/string[@name='Name']='Atlas V4']") -or $display.SelectNodes(".//Item[@class='MeshPart']").Count -ne 115) { throw 'Atlas V4 display is missing or incomplete' }
     $scene.Save([IO.Path]::GetFullPath($Output))
     Write-Output "Built visual V2 place: $Output"
 } finally { Pop-Location }
