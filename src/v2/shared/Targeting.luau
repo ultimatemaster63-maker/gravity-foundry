@@ -36,11 +36,14 @@ function Targeting.status(
 	if source:GetAttribute("Depleted") then
 		return "RECOVERED"
 	end
-	if stored >= capacity then
+	if stored >= capacity and not source:GetAttribute("CurrencyOnly") then
 		return "STORAGE FULL"
 	end
 	if cooling then
 		return "RECHARGING"
+	end
+	if source:GetAttribute("ExtractionLocked") then
+		return "MOUNT LOCKED • WAIT FOR RECOVERY"
 	end
 	if (source.Position - origin).Magnitude > reach then
 		return "OUT OF RANGE"

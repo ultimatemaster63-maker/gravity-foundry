@@ -1,70 +1,75 @@
 --!strict
--- Quest goals stay separate from the immediate control banner.
 local Objectives = {}
 function Objectives.describe(
 	s: any,
-	_aimed: boolean,
+	aimed: boolean,
 	_launched: boolean,
 	_inFlight: boolean?
 ): (number, string, string, string)
-	if s.owned then
-		if s.processingActive then
-			return 8,
-				"PROCESSING ACCESS RESTORED",
-				"Complete • shutter open. Sentry combat and Scavenger recovery remain available.",
-				"Processing lift console"
-		end
-		if s.processingReleased then
+	local stage = s.contractStage or 0
+	if stage == 4 then
+		return 10,
+			"SEPARATOR ONLINE",
+			"Contract complete. Replay at the chamber terminal; equipment stays yours.",
+			"Separator restart terminal"
+	end
+	if stage == 3 then
+		return 9,
+			"RESTART THE FACILITY",
+			"Warden disabled. Press F at the restart terminal.",
+			"Separator restart terminal"
+	end
+	if stage == 2 then
+		if not s.owned then
 			return 7,
-				"OPEN THE PROCESSING SHUTTER",
-				"Latch released. Press F at the console to open the route and earn 15 Salvage.",
-				"Processing lift console"
+				"FIT YOUR INDUCTION KIT",
+				"Lane reward covers the upgrade. Use the maintenance Forge here.",
+				"Lane maintenance Forge"
 		end
-		if s.nextMetal == "HEAVY" then
+		if s.equipped ~= 2 then
 			return 7,
-				"BYPASS THE SECURITY LOCK",
-				"Hit the orange pin with the flywheel. This bypasses security and releases the shutter.",
-				"Shutter shear pin"
+				"EQUIP INDUCTION",
+				"Fit Induction at the nearby Forge to pull heavy regulators.",
+				"Lane maintenance Forge"
 		end
-		return 7,
-			"RESTORE PROCESSING ACCESS",
-			"Use an Induction flywheel on the orange pin, OR defeat the Sentry to release the latch.",
-			if s.equipped == 2 then "Heavy flywheel" else "Forge bench"
+		return 8,
+			"DISABLE THE SEPARATOR WARDEN",
+			"Heavy hits interrupt. Pull exposed regulators to disable its shield or wide press.",
+			"Separator Warden hull"
+	end
+	if stage == 1 then
+		return 6,
+			"CLEAR THE LOADING LANE",
+			"Flank the carrier or pull its shield after an attack. Clear both machines for an Induction kit.",
+			"Shield Carrier hull"
+	end
+	if s.processingReleased then
+		return 5,
+			"OPEN THE LOADING ROUTE",
+			"Security released. Press F at the processing console.",
+			"Processing lift console"
 	end
 	if s.hits > 0 then
-		if s.ferrite < 6 then
-			return 4,
-				"RECOVER FERRITE",
-				s.ferrite
-					.. " / 6 Ferrite • red stock at the separator. Launch metal to free storage.",
-				"Ferrite seam"
-		end
-		if s.salvage < 50 then
-			return 5,
-				"EARN INDUCTION",
-				s.salvage .. " / 50 Salvage • scrap +5, practice hits +10.",
-				"Practice target"
-		end
-		return 6,
-			"FORGE INDUCTION",
-			"Ready: 50 Salvage + 6 Ferrite. Open the Forge beside spawn.",
-			"Forge bench"
+		return 4,
+			"DISABLE INSPECTION SECURITY",
+			"Move off amber warnings, then launch. Scrap outlet keeps you supplied.",
+			"Sentry hull"
 	end
 	if s.stored > 0 then
 		return 3,
 			"TEST A MAGNETIC LAUNCH",
-			"Hit the amber practice target to earn Salvage.",
+			"Hit the amber target. Q switches first-person / shoulder view.",
 			"Practice target"
 	end
-	if _aimed then
+	if aimed then
 		return 2,
 			"LOAD YOUR FIELD RAIL",
-			"Hold E at outlined metal. Rusthand stores two pieces.",
+			"Hold E at outlined metal. Rusthand holds two pieces.",
 			if s.introRecovered then "Metal deposit" else "Exposed drive coupling"
 	end
 	return 1,
 		"RECOVER YOUR FIRST METAL",
-		"Pull the winch coupling or outlined scrap near spawn.",
+		"Pull the exposed winch coupling beside spawn.",
 		if s.introRecovered then "Metal deposit" else "Exposed drive coupling"
 end
 return Objectives

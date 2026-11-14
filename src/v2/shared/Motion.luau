@@ -1,7 +1,7 @@
 --!strict
 -- Editable, asset-free animation source. Times are seconds and angles are degrees.
 local Motion = {}
-Motion.pullTime = 0.48
+Motion.pullTime = 0.62
 Motion.releaseDelay = 0.09
 Motion.poses = {
 	stored = {
@@ -67,7 +67,7 @@ function Motion.rail(tier: number, slot: number, t: number): CFrame
 	-- Rusthand: two low shoulder rails. Induction: a wider, raised four-point rack.
 	local width = if tier == 2 then 2.25 + row * 0.48 else 2.05
 	local y = if tier == 2 then 0.65 + row * 1.05 else 0.35
-	return CFrame.new(side * width, y + math.sin(t * 2.1 + slot) * 0.055, 0.9 + row * 0.45)
+	return CFrame.new(side * width, y + math.sin(t * 2.1 + slot) * 0.055, -2.8 + row * 0.65)
 		* CFrame.Angles(0, side * 0.13, side * 0.10 + math.sin(t * 1.7 + slot) * 0.025)
 end
 function Motion.pull(
@@ -77,13 +77,15 @@ function Motion.pull(
 	elapsed: number,
 	duration: number?
 ): CFrame
-	if elapsed < 0.08 then
-		local u = math.clamp(elapsed / 0.08, 0, 1)
+	local resistance = (duration or Motion.pullTime) * 0.32
+	if elapsed < resistance then
+		local u = math.clamp(elapsed / resistance, 0, 1)
 		return origin
-			* CFrame.new(0, 0.16 * u, -0.25 * u)
-			* CFrame.Angles(0, 0, math.sin(u * math.pi) * 0.12)
+			* CFrame.new(math.sin(u * 26) * 0.035 * u, 0.12 * u, 0)
+			* CFrame.Angles(0, 0, math.sin(u * 18) * 0.06 * u)
 	end
-	local t = math.clamp((elapsed - 0.08) / ((duration or Motion.pullTime) - 0.08), 0, 1)
+	local t =
+		math.clamp((elapsed - resistance) / ((duration or Motion.pullTime) - resistance), 0, 1)
 	t = 1 - (1 - t) ^ 2
 	local a = origin.Position + Vector3.new(0, 0.16, 0)
 	local c = destination.Position
@@ -91,5 +93,26 @@ function Motion.pull(
 	local b = Vector3.new(c.X, math.max(a.Y, c.Y, hand.Y) + 1.4, c.Z - 1.2)
 	local pos = a * (1 - t) ^ 2 + b * (2 * (1 - t) * t) + c * t * t
 	return CFrame.new(pos) * origin.Rotation:Lerp(destination.Rotation, t)
+end
+-- The same curve drives the authoritative projectile and its render proxy.
+function Motion.flight(
+	origin: CFrame,
+	destination: Vector3,
+	elapsed: number,
+	duration: number,
+	heavy: boolean
+): CFrame
+	local t = math.clamp((elapsed - Motion.releaseDelay) / duration, 0, 1)
+	local u = t * t
+	local delta = destination - origin.Position
+	local side = if delta.Magnitude > 0.01 then delta.Unit:Cross(Vector3.yAxis) else Vector3.xAxis
+	local bend = math.min(delta.Magnitude * 0.13, if heavy then 3 else 4.5)
+	local middle = origin.Position:Lerp(destination, 0.42)
+		+ side * bend
+		+ Vector3.yAxis * (bend * 0.5)
+	local pos = origin.Position * (1 - u) ^ 2 + middle * 2 * (1 - u) * u + destination * u ^ 2
+	return CFrame.new(pos)
+		* origin.Rotation
+		* CFrame.Angles(t * (if heavy then 2.4 else 5), 0, t * 0.6)
 end
 return Motion

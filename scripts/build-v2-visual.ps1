@@ -2,6 +2,7 @@ param(
     [string]$Scenery = 'places/BreakerQuay.scene.rbxlx',
     [string]$Output = 'build/GravityFoundryV2.rbxlx',
     [switch]$StudioAcceptance,
+    [switch]$ContractAcceptance,
     [ValidateSet('Sentry','Heavy')][string]$AcceptanceRoute = 'Sentry'
 )
 $ErrorActionPreference = 'Stop'
@@ -34,9 +35,12 @@ try {
     if (!$quay -or !$template -or !$display) { throw 'Canonical build is missing authored art or fitted equipment' }
     if ($template.SelectNodes(".//Item[@class='MeshPart']").Count -ne 32) { throw 'Rusthand mesh template changed unexpectedly' }
     if (!$display.SelectSingleNode("Item[Properties/string[@name='Name']='Atlas V4']") -or $display.SelectNodes(".//Item[@class='MeshPart']").Count -ne 115) { throw 'Atlas V4 display is missing or incomplete' }
-    if ($StudioAcceptance) {
+    if ($StudioAcceptance -or $ContractAcceptance) {
         $client = $scene.SelectSingleNode("/roblox/Item[@class='StarterPlayer']//Item[Properties/string[@name='Name']='GravityFoundryV2Client']")
-        foreach ($test in @('V2Acceptance','V2MotionAcceptance')) {
+        # Both switches use the current contract flow; the older Ferrite-ammunition
+        # runner is retained on disk for historical reference only.
+        $testNames = @('V2ContractAcceptance')
+        foreach ($test in $testNames) {
             $runner = $scene.CreateElement('Item')
             $runner.SetAttribute('class','LocalScript')
             $runner.SetAttribute('referent','RBX' + [guid]::NewGuid().ToString('N'))

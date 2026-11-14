@@ -69,6 +69,7 @@ for i = 1, 3 do
 		Enum.Material.Slate
 	)
 	p:SetAttribute("Resource", "Ferrite")
+	p:SetAttribute("CurrencyOnly", true)
 	p:SetAttribute("NodeKey", "ferrite:" .. i)
 	for j = 1, 3 do
 		local rib = part(
@@ -213,6 +214,7 @@ local sentryYaw, sentryFiredAt = 0, -10
 local staggerUntil = 0
 local participants: { [Player]: boolean } = {}
 local states: { [Player]: any } = {}
+local contract: any = nil
 local lastAttack, lastBroadcast = 0, 0
 local function root(p: Player): BasePart?
 	local c = p.Character
@@ -225,7 +227,11 @@ local function stats(s: any): (number, number)
 end
 local function nearForge(p: Player): boolean
 	local r = root(p)
-	return r ~= nil and (r.Position - forge.Position).Magnitude <= 12
+	return r ~= nil
+		and (
+			(r.Position - forge.Position).Magnitude <= 12
+			or (contract and (r.Position - contract.forge.Position).Magnitude <= 12)
+		)
 end
 local function sync(p: Player, message: string?, reward: any?)
 	local s = states[p]
@@ -278,7 +284,33 @@ local function sync(p: Player, message: string?, reward: any?)
 			then "HEAVY"
 			else "LIGHT",
 		introRecovered = arena.deposits[1]:GetAttribute("Depleted") == true,
+		contractStage = if contract then contract.stage else 0,
+		contractCycle = if contract then contract.cycle else 1,
 	})
+end
+contract = require(script.Parent.Contract).build(
+	part,
+	world,
+	motion,
+	function(p: Player, key: string, salvage: number, ferrite: number)
+		local s = states[p]
+		if not s then
+			return
+		end
+		Economy.claim(s.ledger, key .. ":salvage", "salvage", salvage)
+		if ferrite > 0 then
+			Economy.claim(s.ledger, key .. ":ferrite", "ferrite", ferrite)
+		end
+		sync(
+			p,
+			if ferrite > 0
+				then "LOADING LANE CLEARED • +55 Salvage +6 Ferrite • Induction kit secured"
+				else "SEPARATOR RESTARTED • +90 Salvage • facility online"
+		)
+	end
+)
+for _, d in contract.sources do
+	table.insert(deposits, d)
 end
 local function equip(p: Player)
 	local s = states[p]
@@ -329,6 +361,9 @@ local function join(p: Player)
 		forge = false,
 	}
 	states[p] = s
+	if contract.started then
+		p.RespawnLocation = contract.checkpoint
+	end
 	local function character(c: Model)
 		clear(s)
 		Scavenger.destroy(s.drone)
@@ -371,6 +406,9 @@ local function openForge(p: Player)
 	end
 end
 prompt.Triggered:Connect(openForge)
+local laneForgePrompt = prompt:Clone()
+laneForgePrompt.Parent = contract.forge
+laneForgePrompt.Triggered:Connect(openForge)
 processing.prompt.Triggered:Connect(function(p: Player)
 	local s = states[p]
 	local r = root(p)
@@ -385,6 +423,7 @@ processing.prompt.Triggered:Connect(function(p: Player)
 		return
 	end
 	processing.start()
+	contract.begin()
 	Economy.claim(s.ledger, "processing:access", "salvage", 15)
 	sync(p, "Processing access restored • +15 Salvage • lift online")
 end)
@@ -565,6 +604,10 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			)
 			return
 		end
+		if not contract.extract(d.part) then
+			sync(p, "Component unavailable")
+			return
+		end
 		if d.part:GetAttribute("OneShotSource") then
 			d.part:SetAttribute("Depleted", true)
 			d.part.Transparency = 1
@@ -577,20 +620,22 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			Economy.claim(s.ledger, d.key .. ":" .. s.generations[d.key], d.kind, d.amount)
 		end
 		local captured: BasePart? = nil
-		if #s.held < capacity then
+		if #s.held < capacity and d.kind ~= "ferrite" then
 			local metal =
 				part("Loaded metal", d.part.Size, d.part.CFrame, d.part.Color, d.part.Material)
 			metal.Shape = d.part.Shape
+			metal:SetAttribute("SourceName", d.part.Name)
+			metal:SetAttribute("PullOrigin", d.part.CFrame)
 			local heavy = d.part:GetAttribute("MetalClass") == "Heavy"
 			metal:SetAttribute("MetalClass", if heavy then "Heavy" else "Light")
-			metal:SetAttribute("PullDuration", if heavy then 0.72 else Motion.pullTime)
-			TweenService
-				:Create(metal, TweenInfo.new(0.4), {
-					Size = if heavy
-						then Vector3.new(1.1, 1.7, 1.7)
-						else Vector3.new(1.1, 0.55, 0.85),
-				})
-				:Play()
+			metal:SetAttribute("PullDuration", if heavy then 0.92 else Motion.pullTime)
+			-- Preserve source proportions and material, including detachable plates.
+			metal.Size = d.part.Size
+				* math.min(
+					1,
+					(if heavy then 2.7 else 2.1)
+						/ math.max(d.part.Size.X, d.part.Size.Y, d.part.Size.Z)
+				)
 			metal.CanCollide = false
 			metal.CanQuery = false
 			metal.CanTouch = false
@@ -609,6 +654,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			metal:SetAttribute("CapturedAt", workspace:GetServerTimeNow())
 			s.captures[metal] = { time = now, origin = metal.CFrame }
 			table.insert(s.held, metal)
+			metal:SetAttribute("RailSlot", #s.held)
 		end
 		animate(p, "pull", d.part.Position, captured, s.equipped)
 		sync(
@@ -638,47 +684,49 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		local hit = sight(p, origin, delta.Unit * 90, true)
 		local destination = if hit then hit.Position else origin + delta.Unit * 90
 		s.captures[metal] = nil
-		animate(p, "launch", destination, metal, s.equipped)
 		metal:SetAttribute("Launched", true)
 		local heavy = metal:GetAttribute("MetalClass") == "Heavy"
 		local travel =
 			math.max(0.10, (destination - metal.Position).Magnitude / (if heavy then 85 else 150))
 		local damage = if heavy then 72 else 36
-		TweenService:Create(
-			metal,
-			TweenInfo.new(
-				travel,
-				Enum.EasingStyle.Quad,
-				Enum.EasingDirection.In,
-				0,
-				false,
-				Motion.releaseDelay
-			),
-			{ CFrame = CFrame.new(destination) }
-		):Play()
+		metal:SetAttribute("FlightDuration", travel)
+		animate(p, "launch", destination, metal, s.equipped)
+		local flightOrigin, flightAt = metal.CFrame, now
+		local connection: RBXScriptConnection
+		connection = RunService.Heartbeat:Connect(function()
+			if not metal.Parent then
+				connection:Disconnect()
+				return
+			end
+			metal.CFrame =
+				Motion.flight(flightOrigin, destination, os.clock() - flightAt, travel, heavy)
+		end)
 		task.delay(travel + Motion.releaseDelay, function()
 			metal:Destroy()
+			local contractHit, contractDamage, contractMessage = false, 0, nil
+			if hit and states[p] == s then
+				contractHit, contractDamage, contractMessage = contract.hit(hit, heavy)
+			end
 			motion:FireAllClients({
 				kind = "impact",
 				position = destination,
 				normal = if hit then hit.Normal else Vector3.yAxis,
 				heavy = heavy,
-				damage = if hit
-						and hit.Instance:IsDescendantOf(enemy)
-						and enemyHP > 0
-					then math.min(damage, enemyHP)
+				damage = if contractHit
+					then contractDamage
+					elseif hit and hit.Instance:IsDescendantOf(enemy) and enemyHP > 0 then math.min(
+						damage,
+						enemyHP
+					)
 					else nil,
-				hit = hit ~= nil
-					and (
-						hit.Instance == arena.target
-						or hit.Instance == arena.targetCore
-						or hit.Instance:IsDescendantOf(enemy)
-					),
+				hit = hit ~= nil,
 			})
 			if states[p] ~= s then
 				return
 			end
-			if hit and hit.Instance == processing.pin then
+			if contractHit then
+				sync(p, contractMessage)
+			elseif hit and hit.Instance == processing.pin then
 				local released = processing.hit(heavy)
 				sync(
 					p,
@@ -745,6 +793,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 end)
 RunService.Heartbeat:Connect(function(dt)
 	local now = os.clock()
+	contract.step(now, dt)
 	for p, s in states do
 		local r = root(p)
 		if r then
@@ -801,6 +850,7 @@ RunService.Heartbeat:Connect(function(dt)
 				sync(p)
 			end
 			for i, metal in s.held do
+				metal:SetAttribute("RailSlot", i)
 				-- Bounded inertial lag keeps the field rack readable during strafing.
 				local velocity = r.CFrame:VectorToObjectSpace(r.AssemblyLinearVelocity)
 				local lag = Vector3.new(
@@ -843,7 +893,7 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 		end
 	end
-	if enemyHP == 0 and now >= respawnAt then
+	if enemyHP == 0 and now >= respawnAt and not processing.released then
 		enemyHP = 72
 		enemyGeneration += 1
 		for _, v in enemy:GetChildren() do

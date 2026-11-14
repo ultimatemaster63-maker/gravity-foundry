@@ -40,6 +40,9 @@
         },
         "Processing": {
           "$path": "src/v2/server/Processing.luau"
+        },
+        "Contract": {
+          "$path": "src/v2/server/Contract.luau"
         }
       }
     },
@@ -58,6 +61,12 @@
           },
           "Presentation": {
             "$path": "src/v2/client/Presentation.client.luau"
+          },
+          "MagneticFX": {
+            "$path": "src/v2/client/MagneticFX.luau"
+          },
+          "CombatCamera": {
+            "$path": "src/v2/client/CombatCamera.client.luau"
           }
         }
       }

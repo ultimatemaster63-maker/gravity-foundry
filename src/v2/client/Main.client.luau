@@ -505,7 +505,10 @@ local function sourceTarget(): BasePart?
 				h.Enabled = (p.Position - root.Position).Magnitude <= state.reach + 8
 					and not p:GetAttribute("Depleted")
 					and not state.depleted[p:GetAttribute("NodeKey")]
-				h.OutlineColor = if state.stored >= state.capacity then UI.amber else UI.jade
+				h.OutlineColor = if state.stored >= state.capacity
+						and not p:GetAttribute("CurrencyOnly")
+					then UI.amber
+					else UI.jade
 				if p:GetAttribute("CombatSupply") or p:GetAttribute("MetalClass") == "Heavy" then
 					local label = stockLabels[p]
 					if not label then
@@ -590,6 +593,16 @@ local function sourceTarget(): BasePart?
 	then
 		target = direct.Instance
 	end
+	if direct then
+		local model = direct.Instance:FindFirstAncestorOfClass("Model")
+		if
+			model
+			and model:GetAttribute("ContractEnemy")
+			and not direct.Instance:GetAttribute("NodeKey")
+		then
+			target = nil
+		end
+	end
 	focusedSource = target
 	return target
 end
@@ -631,6 +644,7 @@ remote.OnClientEvent:Connect(function(s)
 	state = s
 	pending = false
 	open = s.forge
+	player:SetAttribute("V2ForgeOpen", open)
 	if s.reward and s.reward.source == "Scavenger" then
 		droneReceipt.Text = "+" .. s.reward.amount .. " SALVAGE\nSCAVENGER DELIVERY • CURRENCY"
 		droneReceiptUntil = os.clock() + 5
@@ -879,10 +893,11 @@ RunService.RenderStepped:Connect(function(dt)
 					elseif status == "OBSTRUCTED" then "SOURCE BLOCKED — MOVE AROUND"
 					else status)
 				else (if p:GetAttribute("MetalClass") == "Heavy"
-					then "HOLD E — PULL HEAVY FLYWHEEL"
+					then "HOLD E — EXTRACT HEAVY METAL"
 					elseif p:GetAttribute("CombatSupply") then "HOLD E — LOAD COMBAT SCRAP"
+					elseif p:GetAttribute("Component") then "HOLD E — REMOVE COMPONENT"
 					elseif p:GetAttribute("OneShotSource") then "HOLD E — EXTRACT COUPLING"
-					elseif p:GetAttribute("Resource") == "Ferrite" then "HOLD E — PULL FERRITE +2"
+					elseif p:GetAttribute("Resource") == "Ferrite" then "E — COLLECT FERRITE +2"
 					else "HOLD E — PULL METAL")
 			highlight.Adornee = p
 			highlight.Enabled = true
@@ -899,7 +914,9 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 	end
-	if state.stored >= state.capacity then
+	if
+		state.stored >= state.capacity and (not source or not source:GetAttribute("CurrencyOnly"))
+	then
 		context.Text = "STORAGE FULL — LAUNCH METAL"
 	elseif context.Text == "" and state.stored > 0 then
 		context.Text = "CLICK TO LAUNCH"
@@ -920,7 +937,7 @@ RunService.RenderStepped:Connect(function(dt)
 	heading.Text, instruction.Text = head, objectiveBody
 	heading.TextSize = if #head > 27 then 17 else 19
 	instruction.TextSize = 14
-	step.Text = string.format("BREAKER QUAY  /  FIELD TRAINING  %02d / 08", id)
+	step.Text = string.format("BREAKER QUAY / RESTART CONTRACT %02d / 10", id)
 	if markerClock > 0.25 then
 		markerClock = 0
 		local nearest: BasePart? = nil

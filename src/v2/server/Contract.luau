@@ -1,0 +1,827 @@
+--!strict
+-- One authored, session-only contract. All component claims and damage stay here.
+local Contract = {}
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+local steel, ceramic, copper =
+	Color3.fromRGB(36, 49, 54), Color3.fromRGB(200, 197, 178), Color3.fromRGB(174, 109, 64)
+local mint, amber = Color3.fromRGB(126, 224, 194), Color3.fromRGB(235, 163, 65)
+function Contract.build(
+	part: any,
+	world: Instance,
+	motion: RemoteEvent,
+	reward: (Player, string, number, number) -> ()
+): any
+	local self: any = {
+		stage = 0,
+		cycle = 1,
+		laneCleared = false,
+		complete = false,
+		started = false,
+		sources = {},
+		enemies = {},
+		lastOccupied = 0,
+	}
+	local checkpoint = Instance.new("SpawnLocation")
+	checkpoint.Name, checkpoint.Size, checkpoint.CFrame =
+		"Contract checkpoint", Vector3.new(7, 1, 7), CFrame.new(0, 0, -55)
+	checkpoint.Anchored, checkpoint.Transparency, checkpoint.CanCollide, checkpoint.Neutral, checkpoint.Enabled =
+		true, 1, false, true, false
+	checkpoint.Duration = 0
+	checkpoint.Parent = world
+	self.checkpoint = checkpoint
+	local function shape(
+		name: string,
+		size: Vector3,
+		position: Vector3,
+		color: Color3,
+		model: Model?
+	): Part
+		local p = part(name, size, CFrame.new(position), color)
+		if model then
+			p.Parent = model
+		end
+		return p
+	end
+	local function label(p: BasePart, text: string, range: number): TextLabel
+		local gui = Instance.new("BillboardGui")
+		gui.Size, gui.StudsOffset, gui.MaxDistance =
+			UDim2.fromOffset(290, 58), Vector3.new(0, 3, 0), range
+		gui.Parent = p
+		local l = Instance.new("TextLabel")
+		l.Size, l.BackgroundTransparency, l.TextColor3, l.TextStrokeTransparency =
+			UDim2.fromScale(1, 1), 1, ceramic, 0.4
+		l.Font, l.TextSize, l.Text = Enum.Font.BuilderSansBold, 16, text
+		l.Parent = gui
+		return l
+	end
+	local function source(name: string, key: string, pos: Vector3, heavy: boolean): BasePart
+		local p = shape(
+			name,
+			if heavy then Vector3.new(0.8, 2.5, 2.5) else Vector3.new(1.8, 0.6, 1.1),
+			pos,
+			copper
+		)
+		p.Shape = if heavy then Enum.PartType.Cylinder else Enum.PartType.Block
+		p.CanCollide = false
+		p:SetAttribute("NodeKey", key)
+		p:SetAttribute("Resource", "Ammunition")
+		p:SetAttribute("CombatSupply", true)
+		p:SetAttribute("RefillFrom", pos + Vector3.new(0, 0, -1.5))
+		if heavy then
+			p:SetAttribute("MetalClass", "Heavy")
+		end
+		shape("Reclaimer feed tray", Vector3.new(3, 0.4, 3), pos - Vector3.yAxis * 0.65, steel)
+		for z = -1, 1 do
+			local roller = shape(
+				"Powered feed roller",
+				Vector3.new(2.7, 0.22, 0.22),
+				pos + Vector3.new(0, -0.35, z),
+				copper
+			)
+			roller.Shape = Enum.PartType.Cylinder
+			roller.CanCollide = false
+			roller.CanQuery = false
+		end
+		table.insert(
+			self.sources,
+			{ part = p, key = key, kind = "ammo", amount = 0, regrow = if heavy then 4 else 1.6 }
+		)
+		return p
+	end
+	-- Connected floor, with clear centre lanes and cover only at their edges.
+	shape(
+		"Loading Lane deck",
+		Vector3.new(56, 3, 47),
+		Vector3.new(0, -2, -79),
+		Color3.fromRGB(103, 102, 91)
+	).Material =
+		Enum.Material.Concrete
+	shape(
+		"Separator Chamber deck",
+		Vector3.new(56, 3, 58),
+		Vector3.new(0, -2, -131),
+		Color3.fromRGB(67, 77, 79)
+	).Material =
+		Enum.Material.Concrete
+	for _, x in { -28, 28 } do
+		shape("Facility perimeter", Vector3.new(1, 8, 105), Vector3.new(x, 3.5, -107), steel)
+		for z = -60, -150, -18 do
+			shape(
+				"Copper service riser",
+				Vector3.new(0.45, 10, 0.6),
+				Vector3.new(x * 0.97, 4, z),
+				copper
+			)
+		end
+	end
+	for _, z in { -57, -103, -158 } do
+		shape("Facility lintel", Vector3.new(56, 1.2, 2), Vector3.new(0, 11, z), steel)
+	end
+	shape("Chamber rear wall", Vector3.new(56, 12, 1), Vector3.new(0, 5, -159), steel)
+	for _, z in { -64, -88, -111, -132 } do
+		for _, x in { -1, 1 } do
+			shape(
+				"Recessed route stripe",
+				Vector3.new(0.18, 0.04, 8),
+				Vector3.new(x * 7, -0.46, z),
+				if z < -103 then mint else copper
+			).Material =
+				Enum.Material.Neon
+		end
+	end
+	local sign =
+		shape("Loading Lane landmark", Vector3.new(12, 1.6, 0.4), Vector3.new(0, 8, -58), steel)
+	label(sign, "02 / INDUSTRIAL LOADING LANE\nCLEAR SECURITY • RECOVER INDUCTION KIT", 55)
+	local chamberSign = shape(
+		"Separator Chamber landmark",
+		Vector3.new(14, 1.8, 0.4),
+		Vector3.new(0, 9, -103),
+		steel
+	)
+	label(chamberSign, "03 / SEPARATOR CHAMBER\nRESTART THE FACILITY", 65)
+	-- Raised freight ribs frame a clear firing lane; chamber louvers change its silhouette.
+	for _, z in { -69, -88, -112, -135 } do
+		for _, x in { -23, 23 } do
+			shape("Freight frame upright", Vector3.new(0.7, 13, 0.8), Vector3.new(x, 6, z), steel)
+		end
+		shape(
+			"Freight bridge rib",
+			Vector3.new(47, 0.7, 1),
+			Vector3.new(0, 12.4, z),
+			if z < -103 then ceramic else copper
+		)
+	end
+	for z = -61, -98, -8 do
+		for _, x in { -24, 24 } do
+			shape(
+				"Stacked freight cassette",
+				Vector3.new(5, 4.5, 6),
+				Vector3.new(x, 1.7, z),
+				if x < 0 then copper else steel
+			)
+			for k = -1, 1 do
+				local rib = shape(
+					"Freight cassette rib",
+					Vector3.new(0.14, 4.7, 6.1),
+					Vector3.new(x + k * 1.6, 1.7, z),
+					steel
+				)
+				rib.CanQuery = false
+			end
+		end
+	end
+	for z = -108, -155, -5 do
+		shape("Separator ceiling louver", Vector3.new(55, 0.18, 1), Vector3.new(0, 14, z), steel)
+	end
+	for z = -60, -155, -5 do
+		local seam = shape(
+			"Industrial deck joint",
+			Vector3.new(52, 0.02, 0.035),
+			Vector3.new(0, -0.48, z),
+			steel
+		)
+		seam.CanCollide, seam.CanQuery = false, false
+	end
+	for _, pos in
+		{
+			Vector3.new(-10, 1.2, -72),
+			Vector3.new(11, 1.2, -87),
+			Vector3.new(-12, 1.2, -118),
+			Vector3.new(12, 1.2, -129),
+		}
+	do
+		shape("Machine cover", Vector3.new(6, 3.3, 3), pos, steel)
+		shape("Cover ceramic cap", Vector3.new(6.2, 0.25, 3.2), pos + Vector3.yAxis * 1.75, ceramic)
+	end
+	source("Lane scrap outlet A", "ammo:lane:a", Vector3.new(-17, 1, -65), false)
+	source("Lane scrap outlet B", "ammo:lane:b", Vector3.new(17, 1, -84), false)
+	source("Chamber scrap outlet A", "ammo:chamber:a", Vector3.new(-18, 1, -111), false)
+	source("Chamber scrap outlet B", "ammo:chamber:b", Vector3.new(18, 1, -130), false)
+	source("Chamber heavy flywheel", "ammo:chamber:heavy", Vector3.new(17, 1.5, -114), true)
+	self.forge =
+		shape("Lane maintenance Forge", Vector3.new(5, 2.5, 3), Vector3.new(-18, 1, -93), steel)
+	shape(
+		"Lane Forge ceramic top",
+		Vector3.new(5.4, 0.25, 3.4),
+		Vector3.new(-18, 2.4, -93),
+		ceramic
+	)
+	label(self.forge, "MAINTENANCE FORGE / B\nFIT INDUCTION HERE", 30)
+	local gate =
+		shape("Separator access gate", Vector3.new(57, 14, 1.2), Vector3.new(0, 6.5, -103), steel)
+	local function makeEnemy(name: string, pos: Vector3, hp: number, kind: string): any
+		local m = Instance.new("Model")
+		m.Name = name
+		m.Parent = world
+		local hull = shape(
+			name .. " hull",
+			if kind == "warden" then Vector3.new(8, 6, 4) else Vector3.new(3, 2.5, 2.7),
+			pos,
+			steel,
+			m
+		)
+		hull.CanCollide = false
+		m.PrimaryPart = hull
+		local eye = shape(
+			"Strip optic",
+			Vector3.new(if kind == "warden" then 5 else 1.8, 0.32, 0.2),
+			pos + Vector3.new(0, 0.4, if kind == "warden" then 2.1 else 1.4),
+			amber,
+			m
+		)
+		eye.Material = Enum.Material.Neon
+		for _, side in { -1, 1 } do
+			shape(
+				"Ceramic machine cheek",
+				Vector3.new(0.5, if kind == "warden" then 5 else 2.8, 2.8),
+				pos + Vector3.new(side * (if kind == "warden" then 4.4 else 1.8), 0, 0),
+				ceramic,
+				m
+			).CanCollide =
+				false
+			local bearing = shape(
+				"Exposed copper bearing",
+				Vector3.new(0.3, 2, 2),
+				pos + Vector3.new(side * (if kind == "warden" then 4.8 else 2.2), 0, 0),
+				copper,
+				m
+			)
+			bearing.Shape, bearing.CanCollide = Enum.PartType.Cylinder, false
+		end
+		local e = {
+			model = m,
+			hull = hull,
+			eye = eye,
+			base = CFrame.new(pos),
+			hp = hp,
+			max = hp,
+			kind = kind,
+			nextAttack = 0,
+			windup = 0,
+			recovery = 0,
+			stagger = 0,
+			staggerReady = 0,
+			hitAt = -10,
+			deadAt = 0,
+			components = {},
+			shots = 0,
+		}
+		if kind == "carrier" then
+			for _, side in { -1, 1 } do
+				shape(
+					"Carrier tracked chassis",
+					Vector3.new(0.8, 1, 4),
+					pos + Vector3.new(side * 1.9, -1.4, 0),
+					steel,
+					m
+				).CanCollide =
+					false
+				for z = -1, 1 do
+					local wheel = shape(
+						"Carrier drive wheel",
+						Vector3.new(0.22, 0.75, 0.75),
+						pos + Vector3.new(side * 2.35, -1.4, z),
+						copper,
+						m
+					)
+					wheel.Shape, wheel.CanCollide = Enum.PartType.Cylinder, false
+				end
+			end
+		elseif kind == "gunner" then
+			shape(
+				"Gunner twin barrel",
+				Vector3.new(0.6, 0.6, 2.5),
+				pos + Vector3.new(0.8, -0.4, 2.1),
+				copper,
+				m
+			).CanCollide =
+				false
+			shape(
+				"Gunner twin barrel",
+				Vector3.new(0.6, 0.6, 2.5),
+				pos + Vector3.new(-0.8, -0.4, 2.1),
+				copper,
+				m
+			).CanCollide =
+				false
+		elseif kind == "warden" then
+			for _, side in { -1, 1 } do
+				shape(
+					"Warden split press jaw",
+					Vector3.new(1.2, 7, 2.2),
+					pos + Vector3.new(side * 3.8, -2, 2.4),
+					copper,
+					m
+				).CanCollide =
+					false
+				shape(
+					"Warden press foot",
+					Vector3.new(2.2, 0.7, 3.1),
+					pos + Vector3.new(side * 3.8, -5, 2.4),
+					ceramic,
+					m
+				).CanCollide =
+					false
+			end
+			for j = 1, 5 do
+				shape(
+					"Warden vent blade",
+					Vector3.new(5, 0.14, 0.5),
+					pos + Vector3.new(0, j * 0.48 - 1.6, 2.2),
+					ceramic,
+					m
+				).CanCollide =
+					false
+			end
+		end
+		e.label = label(hull, name, 65)
+		m:SetAttribute("ContractEnemy", true)
+		table.insert(self.enemies, e)
+		return e
+	end
+	local carrier = makeEnemy("Shield Carrier", Vector3.new(3, 3.2, -78), 144, "carrier")
+	local gunner = makeEnemy("Loading Sentry", Vector3.new(-12, 4, -90), 108, "gunner")
+	local boss = makeEnemy("Separator Warden", Vector3.new(0, 6, -148), 432, "warden")
+	self.boss = boss
+	-- Two independent regulator functions, a fixed industrial assembly, no ragdoll.
+	for _, side in { -1, 1 } do
+		shape(
+			"Separator support tower",
+			Vector3.new(3, 13, 5),
+			Vector3.new(side * 9, 5.5, -149),
+			steel
+		)
+		for j = 1, 4 do
+			shape(
+				"Separator copper lamination",
+				Vector3.new(3.4, 0.22, 5.4),
+				Vector3.new(side * 9, 3 + j, -149),
+				copper
+			)
+		end
+	end
+	shape("Separator overhead drive", Vector3.new(23, 2, 5), Vector3.new(0, 12, -149), ceramic)
+	local rotor =
+		shape("Separator rotor", Vector3.new(1.2, 7, 7), Vector3.new(-20, 6, -146), copper)
+	rotor.Shape = Enum.PartType.Cylinder
+	rotor.CFrame *= CFrame.Angles(0, math.pi / 2, 0)
+	local rotorFins = {}
+	for i = 1, 8 do
+		local offset = CFrame.Angles(i * math.pi / 4, 0, 0) * CFrame.new(0.7, 2.3, 0)
+		local fin =
+			shape("Rotor mechanical index", Vector3.new(0.2, 1.1, 0.55), Vector3.zero, ceramic)
+		fin.CFrame = rotor.CFrame * offset
+		fin.CanCollide = false
+		fin.CanQuery = false
+		table.insert(rotorFins, { part = fin, offset = offset })
+	end
+	local function component(e: any, name: string, key: string, offset: Vector3, heavy: boolean)
+		local p = shape(
+			name,
+			if heavy then Vector3.new(0.8, 2.6, 2.6) else Vector3.new(3.9, 3.6, 0.45),
+			e.base.Position + offset,
+			copper
+		)
+		p.Shape = if heavy then Enum.PartType.Cylinder else Enum.PartType.Block
+		p.CanCollide = false
+		p:SetAttribute("NodeKey", key)
+		p:SetAttribute("Resource", "Ammunition")
+		p:SetAttribute("OneShotSource", true)
+		p:SetAttribute("Component", name)
+		p:SetAttribute("ExtractionLocked", true)
+		if heavy then
+			p:SetAttribute("MetalClass", "Heavy")
+		end
+		table.insert(e.components, { part = p, offset = CFrame.new(offset), key = key })
+		table.insert(self.sources, { part = p, key = key, kind = "ammo", amount = 0, regrow = 0 })
+	end
+	component(carrier, "Carrier shield plate", "component:shield", Vector3.new(0, 0, 1.8), false)
+	component(boss, "Warden sweep regulator", "component:sweep", Vector3.new(-6, 0, 2), true)
+	component(boss, "Warden press regulator", "component:press", Vector3.new(6, 0, 2), true)
+	local terminal =
+		shape("Separator restart terminal", Vector3.new(2, 3, 1.5), Vector3.new(0, 1, -136), steel)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode, prompt.MaxActivationDistance, prompt.RequiresLineOfSight =
+		Enum.KeyCode.F, 9, false
+	prompt.ActionText, prompt.ObjectText, prompt.Enabled =
+		"Restart separator", "Disable the Warden", false
+	prompt.Parent = terminal
+	self.terminal = terminal
+	local terminalText = label(terminal, "SEPARATOR OFFLINE", 35)
+	local lamps = {}
+	for z = -108, -150, -14 do
+		for _, x in { -25, 25 } do
+			local lamp = shape(
+				"Facility status strip",
+				Vector3.new(0.3, 4, 0.3),
+				Vector3.new(x, 5, z),
+				amber
+			)
+			lamp.Material = Enum.Material.Neon
+			table.insert(lamps, lamp)
+		end
+	end
+	local function alive(p: Player): BasePart?
+		local c = p.Character
+		local h = c and c:FindFirstChildOfClass("Humanoid")
+		return if h and h.Health > 0 then c:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+	end
+	local function resetEnemy(e: any)
+		e.hp, e.windup, e.recovery, e.stagger, e.nextAttack = e.max, 0, 0, 0, os.clock() + 2
+		e.staggerReady = 0
+		if e.warning then
+			e.warning:Destroy()
+			e.warning = nil
+		end
+		for _, v in e.model:GetDescendants() do
+			if v:IsA("BasePart") then
+				v.Transparency = 0
+				v.CanQuery = true
+			end
+		end
+		for _, c in e.components do
+			c.part:SetAttribute("Depleted", false)
+			c.part:SetAttribute("ExtractionLocked", true)
+			c.part.Transparency = 0
+			c.part.CanQuery = true
+		end
+		e.model:SetAttribute("Health", e.hp)
+	end
+	local function rewardCrew(key: string, salvage: number, ferrite: number)
+		for _, p in Players:GetPlayers() do
+			reward(p, "contract:" .. self.cycle .. ":" .. key, salvage, ferrite)
+		end
+	end
+	function self.begin()
+		if self.started then
+			return
+		end
+		self.started, self.stage = true, 1
+		checkpoint.Enabled = true
+		for _, p in Players:GetPlayers() do
+			p.RespawnLocation = checkpoint
+		end
+		self.lastOccupied = os.clock()
+	end
+	function self.extract(p: BasePart): boolean
+		for _, e in self.enemies do
+			for _, c in e.components do
+				if p == c.part then
+					if
+						e.hp <= 0
+						or p:GetAttribute("Depleted")
+						or p:GetAttribute("ExtractionLocked")
+					then
+						return false
+					end
+					e.stagger = os.clock() + 2.8
+					e.windup = 0
+					if e.warning then
+						e.warning:Destroy()
+						e.warning = nil
+					end
+					e.model:SetAttribute("ComponentRemoved", p.Name)
+					return true
+				end
+			end
+		end
+		return true
+	end
+	function self.hit(hit: RaycastResult, heavy: boolean): (boolean, number, string?)
+		for _, e in self.enemies do
+			local belongs = hit.Instance:IsDescendantOf(e.model)
+			for _, c in e.components do
+				if hit.Instance == c.part then
+					belongs = true
+				end
+			end
+			if belongs then
+				if e.hp <= 0 or not self.started or (e == boss and not self.laneCleared) then
+					return true, 0, "SECURITY LOCKED"
+				end
+				local now = os.clock()
+				local protected = false
+				if e == carrier then
+					protected = not e.components[1].part:GetAttribute("Depleted")
+						and hit.Instance == e.components[1].part
+				elseif e == boss then
+					protected = now > e.recovery
+						and now > e.stagger
+						and not e.components[1].part:GetAttribute("Depleted")
+				end
+				local damage = if protected and not heavy then 6 else if heavy then 72 else 36
+				local interrupted = heavy and now >= e.staggerReady
+				if interrupted then
+					e.stagger = now + 2.8
+					e.staggerReady = now + 6
+					e.windup = 0
+					if e.warning then
+						e.warning:Destroy()
+						e.warning = nil
+					end
+				end
+				damage = math.min(e.hp, damage)
+				e.hp -= damage
+				e.hitAt = now
+				e.model:SetAttribute("Health", e.hp)
+				if e.hp == 0 then
+					e.deadAt = now
+					e.windup = 0
+					for _, c in e.components do
+						c.part:SetAttribute("Depleted", true)
+						c.part.Transparency = 1
+						c.part.CanQuery = false
+					end
+					if e == boss then
+						self.stage = 3
+						prompt.ObjectText = "Warden disabled • claim facility reward"
+						prompt.Enabled = true
+						terminalText.Text = "WARDEN DISABLED\nF / RESTART THE SEPARATOR"
+					elseif carrier.hp == 0 and gunner.hp == 0 then
+						self.laneCleared = true
+						checkpoint.CFrame = CFrame.new(-18, 0, -96)
+						self.stage = 2
+						TweenService:Create(
+							gate,
+							TweenInfo.new(1.3),
+							{ Position = gate.Position + Vector3.yAxis * 15 }
+						):Play()
+						rewardCrew("lane", 55, 6)
+					end
+				end
+				return true,
+					damage,
+					if e.hp == 0
+						then e.model.Name .. " DISABLED"
+						elseif interrupted then "HEAVY INTERRUPTION"
+						elseif heavy then "HEAVY IMPACT"
+						elseif protected then "ARMOURED • FLANK OR EXTRACT"
+						else "CONFIRMED HIT"
+			end
+		end
+		return false, 0, nil
+	end
+	prompt.Triggered:Connect(function(p)
+		local r = alive(p)
+		if not r or (r.Position - terminal.Position).Magnitude > 9 then
+			return
+		end
+		if self.complete then
+			-- Shared encounter reset requires the whole living crew at the terminal.
+			for _, other in Players:GetPlayers() do
+				local rr = alive(other)
+				if not rr or (rr.Position - terminal.Position).Magnitude > 12 then
+					terminalText.Text = "REPLAY / BRING THE CREW TO THIS TERMINAL"
+					return
+				end
+			end
+			self.cycle += 1
+			checkpoint.CFrame = CFrame.new(0, 0, -55)
+			self.complete = false
+			self.laneCleared = false
+			self.stage = 1
+			for _, e in self.enemies do
+				resetEnemy(e)
+			end
+			gate.Position = Vector3.new(0, 6.5, -103)
+			for _, other in Players:GetPlayers() do
+				if other.Character then
+					other.Character:PivotTo(CFrame.new(0, 4, -61))
+				end
+			end
+			prompt.Enabled = false
+			prompt.ActionText = "Restart separator"
+			for _, l in lamps do
+				l.Color = amber
+			end
+			terminalText.Text = "SEPARATOR OFFLINE"
+		elseif boss.hp <= 0 then
+			self.complete = true
+			self.stage = 4
+			for _, l in lamps do
+				l.Color = mint
+			end
+			rewardCrew("restart", 90, 0)
+			terminalText.Text =
+				"FACILITY ONLINE / +90 SALVAGE\nF / REPLAY CONTRACT • GEAR RETAINED"
+			prompt.ActionText, prompt.ObjectText =
+				"Replay contract", "Whole crew at terminal • upgrades retained"
+		end
+	end)
+	local function attack(e: any, target: Vector3, now: number)
+		e.windup = now + (if e == boss then 1.4 else 1.2)
+		e.target = target
+		e.attackCycle = self.cycle
+		local warning = shape(
+			"Committed machine attack",
+			Vector3.new(
+				if e == carrier then 5 else 7,
+				0.06,
+				if e == boss and not e.components[2].part:GetAttribute("Depleted") then 15 else 7
+			),
+			Vector3.new(target.X, -0.42, target.Z),
+			amber
+		)
+		warning.Material, warning.Transparency, warning.CanCollide, warning.CanQuery =
+			Enum.Material.Neon, 0.62, false, false
+		e.warning = warning
+		local at = Instance.new("Attachment")
+		at.Parent = e.eye
+		local b = Instance.new("Attachment")
+		b.Parent = warning
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = at, b
+		beam.Width0, beam.Width1, beam.Color, beam.FaceCamera =
+			0.05, 0.05, ColorSequence.new(amber), true
+		beam.Parent = warning
+		Debris:AddItem(at, 2.5)
+		local s = Instance.new("Sound")
+		s.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+		s.Volume = 0.2
+		s.PlaybackSpeed = if e == boss then 0.7 else 1.2
+		s.Parent = warning
+		s:Play()
+		Debris:AddItem(warning, 2.5)
+	end
+	function self.step(now: number, dt: number)
+		-- The encounter boundary also covers routes around the dock walls.
+		-- A local physics/camera shortcut cannot activate the next room early.
+		local lockedBoundary = if not self.started
+			then -57
+			elseif not self.laneCleared then -103
+			else nil
+		if lockedBoundary then
+			for _, p in Players:GetPlayers() do
+				local r = alive(p)
+				if r and r.Position.Z < lockedBoundary then
+					p.Character:PivotTo(CFrame.new(0, 4, lockedBoundary + 4))
+					r.AssemblyLinearVelocity = Vector3.zero
+				end
+			end
+		end
+		if not self.started then
+			return
+		end
+		local occupied = false
+		for _, p in Players:GetPlayers() do
+			local r = alive(p)
+			if r and r.Position.Z < (if self.laneCleared then -105 else -57) then
+				occupied = true
+			end
+		end
+		if occupied then
+			self.lastOccupied = now
+		elseif now - self.lastOccupied > 8 and not self.complete then
+			for _, e in self.enemies do
+				if
+					(not self.laneCleared and e ~= boss)
+					or (self.laneCleared and e == boss and e.hp > 0)
+				then
+					resetEnemy(e)
+				end
+			end
+			self.lastOccupied = now
+		end
+		if self.complete then
+			rotor.CFrame *= CFrame.Angles(dt * 0.8, 0, 0)
+			for _, f in rotorFins do
+				f.part.CFrame = rotor.CFrame * f.offset
+			end
+			return
+		end
+		for _, e in self.enemies do
+			local enabled = if e == boss then self.laneCleared else not self.laneCleared
+			local target: BasePart? = nil
+			for _, p in Players:GetPlayers() do
+				local r = alive(p)
+				if
+					r
+					and r.Position.Z < (if e == boss then -105 else -57)
+					and r.Position.Z > (if e == boss then -158 else -103)
+				then
+					if
+						not target
+						or (r.Position - e.hull.Position).Magnitude
+							< (target.Position - e.hull.Position).Magnitude
+					then
+						target = r
+					end
+				end
+			end
+			if e == carrier and target and e.hp > 0 and now > e.stagger and e.windup == 0 then
+				local dz = math.clamp(target.Position.Z - e.base.Position.Z, -dt * 2.2, dt * 2.2)
+				e.base = CFrame.new(3, e.base.Y, math.clamp(e.base.Z + dz, -90, -69))
+			end
+			local fall = if e.hp <= 0 then math.clamp((now - e.deadAt) / 0.7, 0, 1) else 0
+			local kick = math.exp(-math.max(0, now - e.hitAt) * 12)
+				* math.sin((now - e.hitAt) * 28)
+				* 0.15
+			e.model:PivotTo(
+				e.base
+					* CFrame.new(0, -fall * 1.8, 0)
+					* CFrame.Angles(fall * 0.6, 0, kick + fall * 0.3)
+			)
+			if fall >= 1 then
+				for _, v in e.model:GetDescendants() do
+					if v:IsA("BasePart") then
+						v.CanQuery = false
+					end
+				end
+			end
+			for _, c in e.components do
+				if not c.part:GetAttribute("Depleted") then
+					c.part.CFrame = e.hull.CFrame * c.offset
+				end
+				c.part:SetAttribute(
+					"ExtractionLocked",
+					not enabled or e.hp <= 0 or (now > e.recovery and now > e.stagger)
+				)
+			end
+			e.label.Text = if e.hp <= 0
+				then e.model.Name .. " / DISABLED"
+				elseif not enabled then e.model.Name .. " / STANDBY"
+				elseif now < e.stagger then e.model.Name .. " / INTERRUPTED"
+				elseif e.windup > 0 then "ATTACK LOCKED / MOVE OFF AMBER"
+				elseif now < e.recovery then "MOUNTS EXPOSED / PULL OR LAUNCH"
+				else e.model.Name .. " / " .. e.hp .. " HP"
+			e.eye.Color = if e.hp <= 0
+				then steel
+				elseif now < e.stagger or now < e.recovery then mint
+				else amber
+			e.model:SetAttribute("Health", e.hp)
+			e.model:SetAttribute(
+				"MotionState",
+				if e.hp <= 0
+					then "defeated"
+					elseif now < e.stagger then "staggered"
+					elseif e.windup > 0 then "windup"
+					elseif now < e.recovery then "recovery"
+					else "tracking"
+			)
+			if e.windup > 0 and (now < e.stagger or not enabled or e.hp <= 0) then
+				e.windup = 0
+				if e.warning then
+					e.warning:Destroy()
+				end
+			end
+			if e.windup > 0 and now >= e.windup then
+				e.windup = 0
+				e.recovery = now + 2.5
+				e.nextAttack = now + (if e == boss then 2.8 else 3.2)
+				local warning = e.warning
+				if warning and warning.Parent then
+					for _, p in Players:GetPlayers() do
+						local r = alive(p)
+						if r then
+							local delta = r.Position - warning.Position
+							if
+								math.abs(delta.X) < warning.Size.X / 2
+								and math.abs(delta.Z) < warning.Size.Z / 2
+								and math.abs(delta.Y) < 6
+							then
+								local params = RaycastParams.new()
+								local ignore: { Instance } = { e.model, warning }
+								for _, mounted in e.components do
+									table.insert(ignore, mounted.part)
+								end
+								params.FilterDescendantsInstances = ignore
+								local ray = workspace:Raycast(
+									e.eye.Position,
+									r.Position - e.eye.Position,
+									params
+								)
+								if not ray or ray.Instance:IsDescendantOf(p.Character) then
+									(p.Character:FindFirstChildOfClass("Humanoid") :: Humanoid):TakeDamage(
+										if e == boss then 24 else 14
+									)
+								end
+							end
+						end
+					end
+					motion:FireAllClients({
+						kind = "impact",
+						position = warning.Position,
+						normal = Vector3.yAxis,
+						hit = true,
+						heavy = e == boss,
+					})
+					warning:Destroy()
+				end
+			end
+			if
+				enabled
+				and e.hp > 0
+				and target
+				and e.windup == 0
+				and now >= e.nextAttack
+				and now >= e.stagger
+			then
+				attack(e, target.Position, now)
+			end
+		end
+	end
+	return self
+end
+return Contract
