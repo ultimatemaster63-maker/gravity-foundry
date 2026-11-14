@@ -34,7 +34,7 @@ local step = UI.text(
 	objectivePanel,
 	UDim2.new(1, -32, 0, 20),
 	UDim2.fromOffset(16, 10),
-	"BREAKER QUAY  /  FIELD TRAINING  01",
+	"NEW CONTRACT / RESTORE THE LOADING LINE",
 	13,
 	true
 )
@@ -739,6 +739,10 @@ CAS:SetPosition("V2Launch", UDim2.new(1, -80, 1, -230))
 remote.OnClientEvent:Connect(function(s)
 	local previous = state
 	state = s
+	if not previous then
+		UI.flash(heading, UI.jade)
+		UI.flash(instruction, UI.jade)
+	end
 	pending = false
 	open = s.forge
 	player:SetAttribute("V2ForgeOpen", open)
@@ -956,7 +960,8 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	layout(size)
 	hudScale.Scale = if size.X < 900 then 0.82 else 1
-	ledger.Position = UDim2.new(1, -244, 0, if size.X < 800 then 120 else 16)
+	objectivePanel.Position = UDim2.new(1, -math.floor(310 * hudScale.Scale) - 16, 0, 16)
+	ledger.Position = UDim2.new(1, -244, 0, 128)
 	if not state or open or not h or h.Health <= 0 then
 		player:SetAttribute("V2PullActive", false)
 		MagneticFX.target(nil, "UNAVAILABLE")
@@ -1036,7 +1041,7 @@ RunService.RenderStepped:Connect(function(dt)
 	heading.Text, instruction.Text = head, objectiveBody
 	heading.TextSize = if #head > 27 then 17 else 19
 	instruction.TextSize = 14
-	step.Text = string.format("BREAKER QUAY / RESTART CONTRACT %02d / 10", id)
+	step.Text = string.format("RESTORE THE LOADING LINE / %02d", id)
 	if markerClock > 0.25 then
 		markerClock = 0
 		local nearest: BasePart? = nil

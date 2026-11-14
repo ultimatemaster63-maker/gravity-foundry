@@ -90,7 +90,7 @@ function Contract.build(
 		end
 		table.insert(
 			self.sources,
-			{ part = p, key = key, kind = "ammo", amount = 0, regrow = if heavy then 4 else 1.6 }
+			{ part = p, key = key, kind = "ammo", amount = 0, regrow = if heavy then 3 else 0.2 }
 		)
 		return p
 	end

@@ -49,7 +49,7 @@ prompt.Parent = forge
 local deposits: { any } = {}
 table.insert(
 	deposits,
-	{ part = arena.supply, key = "ammo:recycler", kind = "ammo", amount = 0, regrow = 3 }
+	{ part = arena.supply, key = "ammo:recycler", kind = "ammo", amount = 0, regrow = 0.2 }
 )
 table.insert(
 	deposits,
@@ -267,6 +267,8 @@ local function sync(p: Player, message: string?, reward: any?)
 		volleyReadyAt = s.volleyReadyAt,
 		volleyCharging = s.volley ~= nil,
 		stored = #s.held,
+		learnedExtraction = s.learnedExtraction,
+		learnedLaunch = s.learnedLaunch,
 		capacity = capacity,
 		reach = reach,
 		hits = s.hits,
@@ -360,6 +362,9 @@ local function join(p: Player)
 		held = {},
 		captures = {},
 		cooldowns = {},
+		droneCooldowns = {},
+		learnedExtraction = false,
+		learnedLaunch = false,
 		generations = {},
 		lastPull = 0,
 		lastLaunch = 0,
@@ -488,6 +493,7 @@ local function launchMetal(
 	local aimedHit = sight(p, origin, delta.Unit * 90, true)
 	local destination = if aimedHit then aimedHit.Position else origin + delta.Unit * 90
 	local character = p.Character
+	s.learnedLaunch = true
 	local flightOrigin, flightAt = metal.CFrame, os.clock()
 	local heavy = metal:GetAttribute("MetalClass") == "Heavy"
 	local travel =
@@ -808,7 +814,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			s.equipped,
 			#s.held,
 			capacity,
-			now < (s.cooldowns[d.key] or 0),
+			now < (s.droneCooldowns[d.key] or 0),
 			Targeting.visible(d.part, fieldOrigin, p.Character, candidates)
 		)
 		if status ~= "READY" then
@@ -833,7 +839,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			d.part.CanQuery = false
 			d.part.CanCollide = false
 		end
-		s.cooldowns[d.key] = now + d.regrow
+		s.droneCooldowns[d.key] = now + d.regrow
 		s.generations[d.key] = (s.generations[d.key] or 0) + 1
 		if d.kind ~= "ammo" then
 			Economy.claim(s.ledger, d.key .. ":" .. s.generations[d.key], d.kind, d.amount)
@@ -894,6 +900,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			captured = metal
 			metal:SetAttribute("SourceKey", d.key)
 			metal:SetAttribute("CapturedAt", workspace:GetServerTimeNow())
+			s.learnedExtraction = true
 			s.captures[metal] = { time = now, origin = metal.CFrame }
 			table.insert(s.held, metal)
 			metal:SetAttribute("RailSlot", #s.held)
@@ -906,10 +913,12 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 				then if d.part:GetAttribute("Component")
 					then d.part.Name .. " REMOVED • MACHINE INTERRUPTED • component stored"
 					else "Combat scrap loaded • ammunition only"
-				else "+" .. d.amount .. " " .. d.kind .. " • " .. (if #s.held
-						== capacity
-					then "field rail full"
-					else "loaded")
+				else if d.kind == "ferrite"
+					then "+" .. d.amount .. " FERRITE • CURRENCY ONLY / NO AMMUNITION"
+					else "+" .. d.amount .. " " .. d.kind .. " • " .. (if #s.held
+							== capacity
+						then "field rail full"
+						else "loaded")
 		)
 	elseif action == "launch" or action == "volley" then
 		if s.volley or now - s.lastLaunch < 0.4 then
@@ -998,7 +1007,7 @@ RunService.Heartbeat:Connect(function(dt)
 							d.kind == "salvage"
 							and d.part:GetAttribute("MetalClass") ~= "Heavy"
 							and not d.part:GetAttribute("OneShotSource")
-							and now >= (s.cooldowns[d.key] or 0)
+							and now >= (s.droneCooldowns[d.key] or 0)
 						then
 							local delta = d.part.Position - r.Position
 							local hit = if delta.Magnitude
@@ -1006,7 +1015,7 @@ RunService.Heartbeat:Connect(function(dt)
 								then sight(p, r.Position, delta)
 								else nil
 							if hit and hit.Instance == d.part then
-								s.cooldowns[d.key] = now + d.regrow
+								s.droneCooldowns[d.key] = now + d.regrow
 								s.generations[d.key] = (s.generations[d.key] or 0) + 1
 								if
 									Economy.claim(

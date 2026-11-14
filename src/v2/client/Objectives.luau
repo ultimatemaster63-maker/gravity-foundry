@@ -55,10 +55,16 @@ function Objectives.describe(
 			"Move off amber warnings, then launch. Scrap outlet keeps you supplied.",
 			"Sentry hull"
 	end
-	if s.stored > 0 then
+	if s.learnedExtraction and not s.learnedLaunch then
 		return 3,
 			"TEST A MAGNETIC LAUNCH",
-			"Hit the amber target. Q switches first-person / shoulder view.",
+			"Click to hit the amber target. Metal is your ammunition.",
+			"Practice target"
+	end
+	if s.learnedLaunch then
+		return 3,
+			"LAND A CONFIRMED HIT",
+			"Hold E to reload; click to hit the amber target.",
 			"Practice target"
 	end
 	if aimed then
