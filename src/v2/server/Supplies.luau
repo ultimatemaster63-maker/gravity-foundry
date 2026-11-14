@@ -151,6 +151,7 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 		table.insert(drops, item)
 	end
 	local previousCycle = 1
+	local lastRecoveryCheck = 0
 	local recoveryAt: { [number]: number } = { [0] = 0, [1] = 0, [2] = 0 }
 	local function output(station: any, index: number, now: number)
 		local d = station.stock[index]
@@ -213,68 +214,73 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 			end
 		end
 		-- No top-ups while the area's crew has stock held, in flight, or recoverable on the ground.
-		for zone = 0, 2 do
-			local needed, stock = false, false
-			local function inZone(z: number): boolean
-				return (if z > -57 then 0 else if z > -103 then 1 else 2) == zone
-			end
-			for player, state in states do
-				local r = player.Character
-					and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-				if r and h and h.Health > 0 and inZone(r.Position.Z) then
-					needed = true
-					if #state.held > 0 then
+		if now - lastRecoveryCheck >= 0.5 then
+			lastRecoveryCheck = now
+			for zone = 0, 2 do
+				local needed, stock = false, false
+				local function inZone(z: number): boolean
+					return (if z > -57 then 0 else if z > -103 then 1 else 2) == zone
+				end
+				for player, state in states do
+					local r = player.Character
+						and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+					local h = player.Character
+						and player.Character:FindFirstChildOfClass("Humanoid")
+					if r and h and h.Health > 0 and inZone(r.Position.Z) then
+						needed = true
+						if #state.held > 0 then
+							stock = true
+						end
+					end
+				end
+				for _, d in deposits do
+					if
+						d.part.Parent
+						and inZone(d.part.Position.Z)
+						and d.kind ~= "ferrite"
+						and not d.part:GetAttribute("Depleted")
+						and not d.part:GetAttribute("ExtractionLocked")
+						and not d.part:GetAttribute("QuestComponent")
+					then
+						-- A heavy wreck does not strand a Rusthand-only crew.
+						local usable = d.part:GetAttribute("MetalClass") ~= "Heavy"
+						for pl, state in states do
+							local rr = pl.Character
+								and pl.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+							local hh = pl.Character
+								and pl.Character:FindFirstChildOfClass("Humanoid")
+							usable = usable
+								or (
+									rr ~= nil
+									and hh ~= nil
+									and hh.Health > 0
+									and inZone(rr.Position.Z)
+									and state.equipped == 2
+								)
+						end
+						stock = stock or usable
+					end
+				end
+				for _, v in world:GetChildren() do
+					if v:IsA("BasePart") and v.Name == "Loaded metal" and inZone(v.Position.Z) then
 						stock = true
 					end
 				end
-			end
-			for _, d in deposits do
-				if
-					d.part.Parent
-					and inZone(d.part.Position.Z)
-					and d.kind ~= "ferrite"
-					and not d.part:GetAttribute("Depleted")
-					and not d.part:GetAttribute("ExtractionLocked")
-					and not d.part:GetAttribute("QuestComponent")
-				then
-					-- A heavy wreck does not strand a Rusthand-only crew.
-					local usable = d.part:GetAttribute("MetalClass") ~= "Heavy"
-					for pl, state in states do
-						local rr = pl.Character
-							and pl.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-						local hh = pl.Character and pl.Character:FindFirstChildOfClass("Humanoid")
-						usable = usable
-							or (
-								rr ~= nil
-								and hh ~= nil
-								and hh.Health > 0
-								and inZone(rr.Position.Z)
-								and state.equipped == 2
-							)
-					end
-					stock = stock or usable
-				end
-			end
-			for _, v in world:GetChildren() do
-				if v:IsA("BasePart") and v.Name == "Loaded metal" and inZone(v.Position.Z) then
-					stock = true
-				end
-			end
-			if not needed or stock then
-				recoveryAt[zone] = now + 16
-			elseif now >= (recoveryAt[zone] or 0) then
-				for _, station in stations do
-					if
-						station.zone == zone
-						and station.started
-						and station.index > #station.stock
-						and station.stock[1].part:GetAttribute("MetalClass") ~= "Heavy"
-					then
-						output(station, 1, now)
-						recoveryAt[zone] = now + 16
-						station.text.Text = "EMERGENCY RECOVERY / ONE OFFCUT"
-						break
+				if not needed or stock then
+					recoveryAt[zone] = now + 16
+				elseif now >= (recoveryAt[zone] or 0) then
+					for _, station in stations do
+						if
+							station.zone == zone
+							and station.started
+							and station.index > #station.stock
+							and station.stock[1].part:GetAttribute("MetalClass") ~= "Heavy"
+						then
+							output(station, 1, now)
+							recoveryAt[zone] = now + 16
+							station.text.Text = "EMERGENCY RECOVERY / ONE OFFCUT"
+							break
+						end
 					end
 				end
 			end

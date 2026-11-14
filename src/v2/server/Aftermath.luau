@@ -7,8 +7,22 @@ function Aftermath.build(part: any, _world: Instance, reward: any): any
 	local function make(name: string, size: Vector3, pos: Vector3, color: Color3): Part
 		return part(name, size, CFrame.new(pos), color)
 	end
-	make("Resonance annex foundation", Vector3.new(56, 3, 32), Vector3.new(0, -2, -175), steel).Material =
+	make("Resonance annex foundation", Vector3.new(56, 3, 32), Vector3.new(0, -5, -175), steel).Material =
 		Enum.Material.Concrete
+	make("Annex entrance landing", Vector3.new(56, 3, 9), Vector3.new(0, -2, -163.5), steel)
+	make("Annex research landing", Vector3.new(56, 3, 10), Vector3.new(0, -2, -186), steel)
+	for _, x in { -17.5, 17.5 } do
+		make("Annex side service walk", Vector3.new(21, 3, 14), Vector3.new(x, -2, -174), steel)
+	end
+	for _, x in { -7, 7 } do
+		local rim = make(
+			"Transfer bay safety edge",
+			Vector3.new(0.15, 0.15, 13),
+			Vector3.new(x, -0.35, -174.5),
+			violet
+		)
+		rim.Material = Enum.Material.Neon
+	end
 	for _, x in { -28, 28 } do
 		make("Annex insulated wall", Vector3.new(1, 12, 32), Vector3.new(x, 5, -175), steel)
 	end
@@ -42,8 +56,8 @@ function Aftermath.build(part: any, _world: Instance, reward: any): any
 	brake:SetAttribute("ExtractionLocked", true)
 	local bridge = make(
 		"Resonance gantry carriage",
-		Vector3.new(9, 0.5, 6),
-		Vector3.new(-14, 0, -173),
+		Vector3.new(9, 0.5, 13),
+		Vector3.new(-14, -0.25, -174.5),
 		Color3.fromRGB(150, 156, 168)
 	)
 	make("Annex raised research dais", Vector3.new(14, 2, 7), Vector3.new(0, 0, -185), steel)
@@ -52,6 +66,40 @@ function Aftermath.build(part: any, _world: Instance, reward: any): any
 	end
 	local console =
 		make("Resonance research cradle", Vector3.new(3, 2, 2), Vector3.new(0, 2, -184), steel)
+	local sample =
+		make("Secured core research hologram", Vector3.one * 1.6, Vector3.new(0, 4, -184), violet)
+	sample.Shape, sample.Material, sample.Transparency, sample.CanCollide, sample.CanQuery =
+		Enum.PartType.Ball, Enum.Material.Neon, 1, false, false
+	for _, side in { -1, 1 } do
+		make(
+			"Research cradle clamp",
+			Vector3.new(0.4, 2.2, 0.6),
+			Vector3.new(side * 1.3, 3, -184),
+			Color3.fromRGB(174, 109, 64)
+		)
+		make(
+			"Specimen archive cabinet",
+			Vector3.new(7, 5, 2),
+			Vector3.new(side * 20, 2, -186),
+			Color3.fromRGB(54, 65, 82)
+		)
+		for j = 1, 4 do
+			make(
+				"Archive insulated cassette",
+				Vector3.new(5.8, 0.7, 2.2),
+				Vector3.new(side * 20, 0.2 + j, -185.8),
+				Color3.fromRGB(150, 156, 168)
+			)
+		end
+		for j = 1, 5 do
+			make(
+				"Resonance coil lamination",
+				Vector3.new(4, 0.15, 4),
+				Vector3.new(side * 17, j * 1.1, -177),
+				Color3.fromRGB(111, 105, 167)
+			)
+		end
+	end
 	local gui = Instance.new("BillboardGui")
 	gui.Size, gui.StudsOffset, gui.MaxDistance, gui.Parent =
 		UDim2.fromOffset(330, 70), Vector3.new(0, 3, 0), 40, console
@@ -70,6 +118,7 @@ function Aftermath.build(part: any, _world: Instance, reward: any): any
 	local self: any = { brake = brake, opened = false, released = false, complete = false }
 	function self.unlock()
 		self.opened = true
+		sample.Transparency = 0.65
 		brake:SetAttribute("ExtractionLocked", false)
 		TweenService:Create(door, TweenInfo.new(1.6), { Position = Vector3.new(0, 18, -159) })
 			:Play()
@@ -83,7 +132,8 @@ function Aftermath.build(part: any, _world: Instance, reward: any): any
 			return false
 		end
 		self.released = true
-		TweenService:Create(bridge, TweenInfo.new(1.5), { Position = Vector3.new(0, 0, -175) })
+		TweenService
+			:Create(bridge, TweenInfo.new(1.5), { Position = Vector3.new(0, -0.25, -174.5) })
 			:Play()
 		prompt.Enabled = true
 		text.Text = "GANTRY ALIGNED\nF / ANALYSE THE UNIQUE CORE"
@@ -104,6 +154,12 @@ function Aftermath.build(part: any, _world: Instance, reward: any): any
 			return
 		end
 		self.complete = true
+		sample.Transparency = 0.15
+		local tone = Instance.new("Sound")
+		tone.SoundId, tone.Volume, tone.Parent =
+			"rbxasset://sounds/electronicpingshort.wav", 0.25, console
+		tone:Play()
+		game:GetService("Debris"):AddItem(tone, 2)
 		prompt.Enabled = false
 		text.Text = "TIER 3 / RESONANCE SCHEMATIC RECORDED\nCORE SECURED • ASSEMBLY SECTOR AHEAD"
 		for _, p in game:GetService("Players"):GetPlayers() do

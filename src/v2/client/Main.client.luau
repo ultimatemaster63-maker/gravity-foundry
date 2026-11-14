@@ -61,7 +61,7 @@ instruction.TextColor3 = UI.muted
 local skipTraining = UI.button(
 	"SkipTutorial",
 	gui,
-	UDim2.fromOffset(160, 36),
+	UDim2.fromOffset(160, 44),
 	UDim2.fromOffset(24, 128),
 	"T / Skip Tutorial",
 	function()
@@ -597,7 +597,8 @@ RunService.RenderStepped:Connect(function()
 		then "RELEASING"
 		elseif remaining > 0 then string.format("COOLDOWN / %.1fs", remaining)
 		elseif state.stored == 0 then "UNAVAILABLE / LOAD METAL"
-		else "READY / " .. state.stored .. " PIECES"
+		elseif state.wreckLoaded then "READY / ONE ROBOT WRECK"
+		else "READY / " .. (state.pieces or state.stored) .. " PIECES"
 	local color = if remaining > 0 or state.stored == 0 then UI.muted else UI.jade
 	volleyKey.TextColor3, volleyTitle.TextColor3, volleyStatus.TextColor3 = color, color, color
 	volleyButton.AutoButtonColor = remaining == 0 and state.stored > 0
@@ -866,6 +867,7 @@ local function updateState(s: any)
 	end
 	railHint.Text = if s.stored == 0
 		then "EMPTY / HOLD E TO LOAD"
+		elseif s.wreckLoaded then "ROBOT WRECK / WHOLE RAIL / CLICK TO LAUNCH"
 		elseif s.stored == s.capacity then "RAIL FULL / NEXT: " .. (s.nextMetal or "LIGHT")
 		else (s.nextMetal or "LIGHT") .. " READY / CLICK TO LAUNCH"
 end
@@ -1028,7 +1030,11 @@ RunService.RenderStepped:Connect(function(dt)
 					elseif status == "RECHARGING" then "SOURCE RECHARGING"
 					elseif status == "OBSTRUCTED" then "SOURCE BLOCKED — MOVE AROUND"
 					else status)
-				else (if p:GetAttribute("MetalClass") == "Heavy"
+				else (if p:GetAttribute("QuestComponent")
+					then "HOLD E — SECURE THE UNIQUE CORE"
+					elseif p:GetAttribute("Wreck") then "HOLD E — LIFT WRECK / CLEAR THE RAIL"
+					elseif
+						p:GetAttribute("MetalClass") == "Heavy"
 					then "HOLD E — EXTRACT HEAVY METAL"
 					elseif p:GetAttribute("CombatSupply") then "HOLD E — LOAD COMBAT SCRAP"
 					elseif p:GetAttribute("Component") then "HOLD E — REMOVE COMPONENT"
@@ -1051,7 +1057,11 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 	if
-		state.stored >= state.capacity and (not source or not source:GetAttribute("CurrencyOnly"))
+		state.stored >= state.capacity
+		and (
+			not source
+			or (not source:GetAttribute("CurrencyOnly") and not source:GetAttribute("Component"))
+		)
 	then
 		context.Text = "STORAGE FULL — LAUNCH METAL"
 	elseif context.Text == "" and state.stored > 0 then

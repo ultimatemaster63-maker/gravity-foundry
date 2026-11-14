@@ -276,6 +276,8 @@ local function sync(p: Player, message: string?, reward: any?)
 		volleyReadyAt = s.volleyReadyAt,
 		volleyCharging = s.volley ~= nil,
 		stored = storedSlots(s),
+		pieces = #s.held,
+		wreckLoaded = s.held[1] ~= nil and s.held[1]:GetAttribute("Wreck") == true,
 		learnedExtraction = s.learnedExtraction,
 		learnedLaunch = s.learnedLaunch,
 		tutorialStage = s.tutorialStage,
@@ -304,8 +306,9 @@ local function sync(p: Player, message: string?, reward: any?)
 		processingReleased = processing.released,
 		processingActive = processing.active,
 		heavyStored = heavyStored,
-		nextMetal = if s.held[1] and s.held[1]:GetAttribute("MetalClass") == "Heavy"
-			then "HEAVY"
+		nextMetal = if s.held[1] and s.held[1]:GetAttribute("Wreck")
+			then "ROBOT WRECK"
+			elseif s.held[1] and s.held[1]:GetAttribute("MetalClass") == "Heavy" then "HEAVY"
 			else "LIGHT",
 		introRecovered = arena.deposits[1]:GetAttribute("Depleted") == true,
 		sweepRemoved = if contract
@@ -787,7 +790,8 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		return
 	end
 	if
-		s.volley and (action == "buy" or action == "equip" or action == "pull" or action == "forge")
+		s.volley
+		and (action == "buy" or action == "equip" or action == "pull" or action == "forge")
 	then
 		return
 	end
@@ -1014,9 +1018,10 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		animate(p, "pull", d.part.Position, captured, s.equipped)
 		sync(
 			p,
-			if d.kind == "ammo"
-				then if d.part:GetAttribute("Component")
-					then d.part.Name .. (if #s.held >= capacity and not captured
+			if d.part:GetAttribute("Wreck")
+				then "ROBOT WRECK LOADED • whole field rail • launch for a heavy impact"
+				elseif d.kind == "ammo" then if d.part:GetAttribute("Component")
+					then d.part.Name .. (if storedSlots(s) >= capacity and not captured
 						then " REMOVED • dropped nearby / recover after launching"
 						else " REMOVED • MACHINE INTERRUPTED • component stored")
 					else "Combat scrap loaded • ammunition only"

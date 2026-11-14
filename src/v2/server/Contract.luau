@@ -8,6 +8,15 @@ local Debris = game:GetService("Debris")
 local steel, ceramic, copper =
 	Color3.fromRGB(36, 49, 54), Color3.fromRGB(200, 197, 178), Color3.fromRGB(174, 109, 64)
 local mint, amber = Color3.fromRGB(126, 224, 194), Color3.fromRGB(235, 163, 65)
+local function cue(model: Model, name: string)
+	local now = workspace:GetServerTimeNow()
+	model:SetAttribute("AnimationCue", name)
+	model:SetAttribute("AnimationCueAt", now)
+	local event = model:FindFirstChild("AnimationCueRequested")
+	if event and event:IsA("BindableEvent") then
+		event:Fire(name, now)
+	end
+end
 function Contract.build(
 	part: any,
 	world: Instance,
@@ -80,17 +89,19 @@ function Contract.build(
 		if heavy then
 			p:SetAttribute("MetalClass", "Heavy")
 		end
-		shape("Reclaimer feed tray", Vector3.new(3, 0.4, 3), pos - Vector3.yAxis * 0.65, steel)
-		for z = -1, 1 do
-			local roller = shape(
-				"Powered feed roller",
-				Vector3.new(2.7, 0.22, 0.22),
-				pos + Vector3.new(0, -0.35, z),
-				copper
-			)
-			roller.Shape = Enum.PartType.Cylinder
-			roller.CanCollide = false
-			roller.CanQuery = false
+		if key ~= "mission:warden-core" then
+			shape("Reclaimer feed tray", Vector3.new(3, 0.4, 3), pos - Vector3.yAxis * 0.65, steel)
+			for z = -1, 1 do
+				local roller = shape(
+					"Powered feed roller",
+					Vector3.new(2.7, 0.22, 0.22),
+					pos + Vector3.new(0, -0.35, z),
+					copper
+				)
+				roller.Shape = Enum.PartType.Cylinder
+				roller.CanCollide = false
+				roller.CanQuery = false
+			end
 		end
 		table.insert(
 			self.sources,
@@ -386,9 +397,7 @@ function Contract.build(
 		local hook = Instance.new("BindableEvent")
 		hook.Name = "AnimationCueRequested"
 		hook.Parent = m
-		m:GetAttributeChangedSignal("AnimationCue"):Connect(function()
-			hook:Fire(m:GetAttribute("AnimationCue"), workspace:GetServerTimeNow())
-		end)
+
 		table.insert(self.enemies, e)
 		return e
 	end
@@ -404,7 +413,7 @@ function Contract.build(
 	self.boss = boss
 	boss.phase, boss.integrity = 1, 144
 	boss.model:SetAttribute("BossPhase", 1)
-	boss.model:SetAttribute("AnimationCue", "Warden_Idle")
+	cue(boss.model, "Warden_Idle")
 	local shutters = {}
 	for _, side in { -1, 1 } do
 		local plate = shape(
@@ -456,6 +465,7 @@ function Contract.build(
 	baffle.Shape, baffle.Size, baffle.CanCollide =
 		Enum.PartType.Block, Vector3.new(11, 6, 0.8), true
 	baffle:SetAttribute("OneShotSource", true)
+	baffle:SetAttribute("Component", "Separator transport baffle")
 	baffle:SetAttribute("CombatSupply", nil)
 	label(baffle, "HEAVY BAFFLE / INDUCTION REQUIRED\nREMOVE TO OPEN SEPARATOR", 45)
 	function self.volleyTarget(aim: Vector3, index: number): Vector3
@@ -617,7 +627,7 @@ function Contract.build(
 			end
 			boss.phase, boss.hp, boss.deadAt, boss.windup = 4, 0, os.clock(), 0
 			boss.model:SetAttribute("BossPhase", 4)
-			boss.model:SetAttribute("AnimationCue", "Warden_Shutdown")
+			cue(boss.model, "Warden_Shutdown")
 			if boss.warning then
 				boss.warning:Destroy()
 				boss.warning = nil
@@ -680,8 +690,8 @@ function Contract.build(
 							return false
 						end
 						p:SetAttribute("Depleted", true)
-						boss.model:SetAttribute(
-							"AnimationCue",
+						cue(
+							boss.model,
 							if c.key == "component:sweep"
 								then "Warden_RegulatorLeft"
 								else "Warden_RegulatorRight"
@@ -692,7 +702,7 @@ function Contract.build(
 						then
 							boss.phase, boss.exposedAt = 2, os.clock()
 							boss.model:SetAttribute("BossPhase", 2)
-							boss.model:SetAttribute("AnimationCue", "Warden_CompartmentOpen")
+							cue(boss.model, "Warden_CompartmentOpen")
 							assembly.CanQuery, assembly.Transparency = true, 0
 						end
 					end
@@ -744,7 +754,7 @@ function Contract.build(
 				if boss.integrity == 0 then
 					boss.phase = 3
 					boss.model:SetAttribute("BossPhase", 3)
-					boss.model:SetAttribute("AnimationCue", "Warden_CoreExposed")
+					cue(boss.model, "Warden_CoreExposed")
 					assembly.CanQuery, assembly.Transparency = false, 1
 					core.Transparency, core.CanQuery = 0, true
 					core:SetAttribute("ExtractionLocked", false)
@@ -928,8 +938,8 @@ function Contract.build(
 	end)
 	local function attack(e: any, target: Vector3, now: number)
 		e.shots += 1
-		e.model:SetAttribute(
-			"AnimationCue",
+		cue(
+			e.model,
 			if e == boss
 				then (if boss.phase == 2
 					then "Warden_InductionLance"
