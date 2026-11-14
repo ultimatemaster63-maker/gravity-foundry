@@ -276,7 +276,8 @@ local function sync(p: Player, message: string?, reward: any?)
 		owned = s.ledger.induction,
 		inductionKit = s.ledger.inductionKit,
 		inductionCost = Economy.inductionCost,
-		contractWave = if contract then contract.wave else 1,
+		feedRestored = if contract then contract.feedRestored else false,
+		securityCleared = if contract then contract.securityCleared else false,
 		routeOpen = if contract then contract.routeOpen else false,
 		equipped = s.equipped,
 		forge = s.forge,
@@ -318,7 +319,7 @@ contract = require(script.Parent.Contract).build(
 		sync(
 			p,
 			if key:match(":lane$")
-				then "CONTRACT COMPLETE • +55 Salvage • INDUCTION KIT SECURED"
+				then "LOADING LINE RESTORED • +180 Salvage • INDUCTION KIT SECURED"
 				elseif
 					key:find(":wave:", 1, true)
 				then "SECURITY WAVE CLEARED • +40 Salvage • next crew incoming"

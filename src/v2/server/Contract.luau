@@ -16,8 +16,8 @@ function Contract.build(
 ): any
 	local self: any = {
 		stage = 0,
-		wave = 1,
-		nextWaveAt = 0,
+		feedRestored = false,
+		securityCleared = false,
 		routeOpen = false,
 		cycle = 1,
 		laneCleared = false,
@@ -137,7 +137,7 @@ function Contract.build(
 	end
 	local sign =
 		shape("Loading Lane landmark", Vector3.new(12, 1.6, 0.4), Vector3.new(0, 8, -58), steel)
-	label(sign, "02 / INDUSTRIAL LOADING LANE\nCLEAR SECURITY • RECOVER INDUCTION KIT", 55)
+	label(sign, "02 / INDUSTRIAL LOADING LANE\nREMOVE FEED JAM • RESTORE THE LOADING LINE", 55)
 	local chamberSign = shape(
 		"Separator Chamber landmark",
 		Vector3.new(14, 1.8, 0.4),
@@ -204,6 +204,27 @@ function Contract.build(
 	source("Chamber scrap outlet A", "ammo:chamber:a", Vector3.new(-18, 1, -111), false)
 	source("Chamber scrap outlet B", "ammo:chamber:b", Vector3.new(18, 1, -130), false)
 	source("Chamber heavy flywheel", "ammo:chamber:heavy", Vector3.new(17, 1.5, -114), true)
+	local coupling = source("Jammed feed coupling", "mission:feed", Vector3.new(-15, 3, -61), false)
+	coupling:SetAttribute("OneShotSource", true)
+	coupling:SetAttribute("CombatSupply", nil)
+	local feedLabel = label(coupling, "HOLD E / REMOVE FEED JAM", 40)
+	local drive =
+		shape("Loading feed drive", Vector3.new(1, 4, 4), Vector3.new(-19, 3, -62), copper)
+	drive.Shape, drive.CanCollide, drive.CanQuery = Enum.PartType.Cylinder, false, false
+	for _, d in self.sources do
+		if d.key == "ammo:lane:b" then
+			d.part:SetAttribute("ExtractionLocked", true)
+		end
+	end
+	local kit =
+		shape("Induction kit locker", Vector3.new(2.5, 2, 2), Vector3.new(-18, 2, -90), ceramic)
+	local kitPrompt = Instance.new("ProximityPrompt")
+	kitPrompt.KeyboardKeyCode, kitPrompt.MaxActivationDistance, kitPrompt.RequiresLineOfSight =
+		Enum.KeyCode.F, 9, false
+	kitPrompt.ActionText, kitPrompt.ObjectText, kitPrompt.Enabled =
+		"Recover Induction kit", "Loading line reward / includes 180 Salvage fitting grant", false
+	kitPrompt.Parent = kit
+	local kitLabel = label(kit, "INDUCTION KIT / SECURITY LOCKED", 35)
 	self.forge =
 		shape("Lane maintenance Forge", Vector3.new(5, 2.5, 3), Vector3.new(-18, 1, -93), steel)
 	shape(
@@ -480,7 +501,41 @@ function Contract.build(
 		end
 		self.lastOccupied = os.clock()
 	end
+	kitPrompt.Triggered:Connect(function(player)
+		local r = alive(player)
+		if
+			not self.securityCleared
+			or self.laneCleared
+			or not r
+			or (r.Position - kit.Position).Magnitude > 9
+		then
+			return
+		end
+		self.laneCleared, self.stage = true, 2
+		checkpoint.CFrame = CFrame.new(-18, 0, -96)
+		kitPrompt.Enabled = false
+		kitLabel.Text = "KIT SECURED / B AT MAINTENANCE FORGE"
+		rewardCrew("lane", 180, 0)
+	end)
 	function self.extract(p: BasePart): boolean
+		if p == coupling then
+			if not self.started or self.feedRestored then
+				return false
+			end
+			self.feedRestored = true
+			feedLabel.Text = "LOADING LINE ONLINE / SCRAP FEEDS READY"
+			for _, d in self.sources do
+				if d.key == "ammo:lane:b" then
+					d.part:SetAttribute("ExtractionLocked", false)
+				end
+			end
+			TweenService:Create(
+				drive,
+				TweenInfo.new(1.2),
+				{ CFrame = drive.CFrame * CFrame.Angles(math.pi, 0, 0) }
+			):Play()
+			return true
+		end
 		for _, e in self.enemies do
 			for _, c in e.components do
 				if p == c.part then
@@ -513,7 +568,12 @@ function Contract.build(
 				end
 			end
 			if belongs then
-				if e.hp <= 0 or not self.started or (e == boss and not self.laneCleared) then
+				if
+					e.hp <= 0
+					or not self.started
+					or not self.feedRestored
+					or (e == boss and not self.routeOpen)
+				then
 					return true, 0, "SECURITY LOCKED"
 				end
 				local now = os.clock()
@@ -521,6 +581,10 @@ function Contract.build(
 				if e == carrier then
 					protected = not e.components[1].part:GetAttribute("Depleted")
 						and hit.Instance == e.components[1].part
+				elseif e == gunner then
+					protected = carrier.hp > 0
+						and not carrier.components[1].part:GetAttribute("Depleted")
+						and (carrier.hull.Position - e.hull.Position).Magnitude < 18
 				elseif e == boss then
 					protected = now > e.recovery
 						and now > e.stagger
@@ -559,17 +623,9 @@ function Contract.build(
 						prompt.Enabled = true
 						terminalText.Text = "WARDEN DISABLED\nF / RESTART THE SEPARATOR"
 					elseif carrier.hp == 0 and gunner.hp == 0 then
-						if self.wave < 3 then
-							rewardCrew("wave:" .. self.wave, 40, 0)
-							self.wave += 1
-							self.nextWaveAt = now + 5
-						else
-							self.laneCleared = true
-							checkpoint.CFrame = CFrame.new(-18, 0, -96)
-							self.stage = 2
-
-							rewardCrew("lane", 55, 0)
-						end
+						self.securityCleared = true
+						kitPrompt.Enabled = true
+						kitLabel.Text = "SECURITY DISABLED / F TO RECOVER KIT"
 					end
 				end
 				return true,
@@ -599,7 +655,17 @@ function Contract.build(
 				end
 			end
 			self.cycle += 1
-			self.wave, self.nextWaveAt, self.routeOpen = 1, 0, false
+			self.routeOpen, self.feedRestored, self.securityCleared = false, false, false
+			coupling:SetAttribute("Depleted", false)
+			coupling.Transparency, coupling.CanQuery = 0, true
+			feedLabel.Text = "HOLD E / REMOVE FEED JAM"
+			kitPrompt.Enabled = false
+			kitLabel.Text = "INDUCTION KIT / SECURITY LOCKED"
+			for _, d in self.sources do
+				if d.key == "ammo:lane:b" then
+					d.part:SetAttribute("ExtractionLocked", true)
+				end
+			end
 			gateText.Text = "SECURITY LOCKED\nCLEAR CONTRACT + FORGE INDUCTION"
 			checkpoint.CFrame = CFrame.new(0, 0, -55)
 			self.complete = false
@@ -649,7 +715,12 @@ function Contract.build(
 					) then 19
 					else 8,
 				0.06,
-				if e == boss and not e.components[2].part:GetAttribute("Depleted") then 15 else 7
+				if e == gunner
+					then 18
+					else if e == boss
+							and not e.components[2].part:GetAttribute("Depleted")
+						then 15
+						else 7
 			),
 			Vector3.new(target.X, -0.42, target.Z),
 			amber
@@ -704,12 +775,6 @@ function Contract.build(
 			sound:Play()
 			Debris:AddItem(sound, 2)
 		end
-		if self.nextWaveAt > 0 and now >= self.nextWaveAt then
-			self.nextWaveAt = 0
-			resetEnemy(carrier)
-			resetEnemy(gunner)
-			carrier.nextAttack, gunner.nextAttack = now + 2, now + 3
-		end
 		if not self.started then
 			return
 		end
@@ -725,7 +790,7 @@ function Contract.build(
 		elseif now - self.lastOccupied > 8 and not self.complete then
 			for _, e in self.enemies do
 				if
-					(not self.laneCleared and e ~= boss)
+					(not self.laneCleared and not self.securityCleared and e ~= boss)
 					or (self.laneCleared and e == boss and e.hp > 0)
 				then
 					resetEnemy(e)
@@ -743,7 +808,7 @@ function Contract.build(
 		for _, e in self.enemies do
 			local enabled = if e == boss
 				then self.routeOpen
-				else not self.laneCleared and self.nextWaveAt == 0
+				else self.feedRestored and not self.securityCleared
 			local target: BasePart? = nil
 			for _, p in Players:GetPlayers() do
 				local r = alive(p)
@@ -763,9 +828,16 @@ function Contract.build(
 				end
 			end
 			if e == carrier and target and e.hp > 0 and now > e.stagger and e.windup == 0 then
-				local dz = math.clamp(target.Position.Z - e.base.Position.Z, -dt * 2.2, dt * 2.2)
-				e.base = CFrame.new(3, e.base.Y, math.clamp(e.base.Z + dz, -90, -69))
-					* e.base.Rotation
+				local speed = if e.components[1].part:GetAttribute("Depleted") then 4.5 else 3.2
+				local dz =
+					math.clamp(target.Position.Z - e.base.Position.Z, -dt * speed, dt * speed)
+				local dx =
+					math.clamp(target.Position.X - e.base.Position.X, -dt * speed, dt * speed)
+				e.base = CFrame.new(
+					math.clamp(e.base.X + dx, -17, 14),
+					e.base.Y,
+					math.clamp(e.base.Z + dz, -87, -69)
+				) * e.base.Rotation
 			end
 			if target and e.hp > 0 and e.windup == 0 and now > e.stagger then
 				local flat = Vector3.new(target.Position.X, e.base.Y, target.Position.Z)
@@ -876,9 +948,7 @@ function Contract.build(
 				and now >= e.stagger
 			then
 				attack(e, target.Position, now)
-				if e ~= boss then
-					e.windup += (3 - self.wave) * 0.12
-				end
+				-- Each committed warning stays readable; pressure comes from supply positions.
 			end
 		end
 	end

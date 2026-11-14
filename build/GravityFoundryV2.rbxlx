@@ -42281,11 +42281,11 @@ YzdmMWM0NDRl</BinaryString>
         <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
         <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003e7</UniqueId>
       </Properties>
-      <Item class="Folder" referent="RBX98dacdfb9d964343979dba83182a8238">
+      <Item class="Folder" referent="RBX5c8224bbbfeb449fa54abc9803c51f11">
         <Properties>
           <string name="Name">GravityFoundryV2Client</string>
         </Properties>
-        <Item class="LocalScript" referent="RBX33b0107cd3494d8c98a84f1692c1aa8a">
+        <Item class="LocalScript" referent="RBX91d079ee1e494a2cb14911bd983f6e83">
           <Properties>
             <string name="Name">CombatCamera</string>
             <string name="Source"><![CDATA[--!strict
@@ -42366,7 +42366,7 @@ RunService:BindToRenderStep(
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX9ccb8fb9f5ab42f490f6da0eca5eeab9">
+        <Item class="ModuleScript" referent="RBXc85d48a58d354b0b8aae7cefb72ef28c">
           <Properties>
             <string name="Name">Instrument</string>
             <string name="Source"><![CDATA[--!strict
@@ -42453,7 +42453,7 @@ return UI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX97f4bd5c5ebf4a70b57661302146f66a">
+        <Item class="ModuleScript" referent="RBXc7541488a9f947df878fe33be634f288">
           <Properties>
             <string name="Name">MagneticFX</string>
             <string name="Source"><![CDATA[--!strict
@@ -43113,7 +43113,7 @@ return FX
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX071cd00c3531486e90dddaac802c270d">
+        <Item class="LocalScript" referent="RBX6c980c8ee864481e8e5e0fbf164bd70a">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[--!strict
@@ -44209,7 +44209,7 @@ remote:FireServer("state")
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX7919bd3acddf4bc1aba217f135e89939">
+        <Item class="ModuleScript" referent="RBX143212d977f04064a3d6e09978ad1827">
           <Properties>
             <string name="Name">Objectives</string>
             <string name="Source"><![CDATA[--!strict
@@ -44252,15 +44252,27 @@ function Objectives.describe(
 			"Separator Warden hull"
 	end
 	if stage == 1 then
+		if not s.feedRestored then
+			return 5,
+				"RESTORE THE LOADING LINE",
+				"Hold E: remove the jammed coupling to power the scrap feeds.",
+				"Jammed feed coupling"
+		end
+		if s.securityCleared then
+			return 6,
+				"RECOVER THE INDUCTION KIT",
+				"F at the locker: kit and 180 Salvage cover your Forge fitting.",
+				"Induction kit locker"
+		end
 		return 6,
-			"CLEAR SECURITY / WAVE " .. (s.contractWave or 1) .. " OF 3",
-			"Clear both machines. Pull the carrier shield during recovery. Final wave rewards the Induction kit.",
+			"DISABLE LOADING SECURITY",
+			"Carrier guards supply; Sentry covers the lane. Pull the shield during recovery or flank.",
 			"Shield Carrier hull"
 	end
 	if s.processingReleased then
 		return 5,
 			"OPEN THE LOADING ROUTE",
-			"Security released. Press F at the bulkhead console ahead to start the loading contract.",
+			"Press F at the bulkhead console, then remove the loading-feed jam.",
 			"Processing lift console"
 	end
 	if s.hits > 0 then
@@ -44296,7 +44308,7 @@ return Objectives
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX5a1fd55285b149869614f661146b0d2c">
+        <Item class="LocalScript" referent="RBX74334177e7c340419bf26bfc73f4ad6f">
           <Properties>
             <string name="Name">Presentation</string>
             <string name="Source"><![CDATA[--!strict
@@ -44814,11 +44826,11 @@ end)
       <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
       <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003c0</UniqueId>
     </Properties>
-    <Item class="Folder" referent="RBX343af072337b4e7ab90dc40bc8c679d7">
+    <Item class="Folder" referent="RBXf02ae8d54e2b402e81876763e2414646">
       <Properties>
         <string name="Name">GravityFoundryShared</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBXb0d4770ca1d448548206f1631096b22e">
+      <Item class="ModuleScript" referent="RBX433d0e7ed50f4c6da84f70421b727883">
         <Properties>
           <string name="Name">Gear</string>
           <string name="Source"><![CDATA[--!strict
@@ -45072,7 +45084,7 @@ return Gear
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXf6aa24e558684261a05fb139909f7e2e">
+      <Item class="ModuleScript" referent="RBXecb8a8c5c9f6487a9e01a900902c8733">
         <Properties>
           <string name="Name">MagneticProfiles</string>
           <string name="Source"><![CDATA[--!strict
@@ -45116,7 +45128,7 @@ return Profiles
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX57338b1da23843d7a03394c9f5c32f09">
+      <Item class="ModuleScript" referent="RBX95c0c4230c5643338c3e85106d673f9a">
         <Properties>
           <string name="Name">Motion</string>
           <string name="Source"><![CDATA[--!strict
@@ -45250,7 +45262,7 @@ return Motion
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX59f247ddbc37462e9806046f92dee0e8">
+      <Item class="ModuleScript" referent="RBX8421c95ddb994b5aa116a1b969186d39">
         <Properties>
           <string name="Name">Targeting</string>
           <string name="Source"><![CDATA[--!strict
@@ -50071,11 +50083,11 @@ ZXNoIHRyYW5zZm9ybXM=]]></BinaryString>
       <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
       <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003c1</UniqueId>
     </Properties>
-    <Item class="Folder" referent="RBX622fb27ed6904df3917a671c0439da98">
+    <Item class="Folder" referent="RBX945adf91beb7407a881e53f5a071c5d1">
       <Properties>
         <string name="Name">GravityFoundryV2Server</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBX30df7b131cd74e18ad4f5cf848f41940">
+      <Item class="ModuleScript" referent="RBX843518cb212a4394a88959f40a4a667a">
         <Properties>
           <string name="Name">Combat</string>
           <string name="Source"><![CDATA[--!strict
@@ -50090,7 +50102,7 @@ return Combat
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXcee5603a818e46d5bba27cf0fe26a8b9">
+      <Item class="ModuleScript" referent="RBX508a0001493945f3b1842bb71c4b541c">
         <Properties>
           <string name="Name">Contract</string>
           <string name="Source"><![CDATA[--!strict
@@ -50111,8 +50123,8 @@ function Contract.build(
 ): any
 	local self: any = {
 		stage = 0,
-		wave = 1,
-		nextWaveAt = 0,
+		feedRestored = false,
+		securityCleared = false,
 		routeOpen = false,
 		cycle = 1,
 		laneCleared = false,
@@ -50232,7 +50244,7 @@ function Contract.build(
 	end
 	local sign =
 		shape("Loading Lane landmark", Vector3.new(12, 1.6, 0.4), Vector3.new(0, 8, -58), steel)
-	label(sign, "02 / INDUSTRIAL LOADING LANE\nCLEAR SECURITY • RECOVER INDUCTION KIT", 55)
+	label(sign, "02 / INDUSTRIAL LOADING LANE\nREMOVE FEED JAM • RESTORE THE LOADING LINE", 55)
 	local chamberSign = shape(
 		"Separator Chamber landmark",
 		Vector3.new(14, 1.8, 0.4),
@@ -50299,6 +50311,27 @@ function Contract.build(
 	source("Chamber scrap outlet A", "ammo:chamber:a", Vector3.new(-18, 1, -111), false)
 	source("Chamber scrap outlet B", "ammo:chamber:b", Vector3.new(18, 1, -130), false)
 	source("Chamber heavy flywheel", "ammo:chamber:heavy", Vector3.new(17, 1.5, -114), true)
+	local coupling = source("Jammed feed coupling", "mission:feed", Vector3.new(-15, 3, -61), false)
+	coupling:SetAttribute("OneShotSource", true)
+	coupling:SetAttribute("CombatSupply", nil)
+	local feedLabel = label(coupling, "HOLD E / REMOVE FEED JAM", 40)
+	local drive =
+		shape("Loading feed drive", Vector3.new(1, 4, 4), Vector3.new(-19, 3, -62), copper)
+	drive.Shape, drive.CanCollide, drive.CanQuery = Enum.PartType.Cylinder, false, false
+	for _, d in self.sources do
+		if d.key == "ammo:lane:b" then
+			d.part:SetAttribute("ExtractionLocked", true)
+		end
+	end
+	local kit =
+		shape("Induction kit locker", Vector3.new(2.5, 2, 2), Vector3.new(-18, 2, -90), ceramic)
+	local kitPrompt = Instance.new("ProximityPrompt")
+	kitPrompt.KeyboardKeyCode, kitPrompt.MaxActivationDistance, kitPrompt.RequiresLineOfSight =
+		Enum.KeyCode.F, 9, false
+	kitPrompt.ActionText, kitPrompt.ObjectText, kitPrompt.Enabled =
+		"Recover Induction kit", "Loading line reward / includes 180 Salvage fitting grant", false
+	kitPrompt.Parent = kit
+	local kitLabel = label(kit, "INDUCTION KIT / SECURITY LOCKED", 35)
 	self.forge =
 		shape("Lane maintenance Forge", Vector3.new(5, 2.5, 3), Vector3.new(-18, 1, -93), steel)
 	shape(
@@ -50575,7 +50608,41 @@ function Contract.build(
 		end
 		self.lastOccupied = os.clock()
 	end
+	kitPrompt.Triggered:Connect(function(player)
+		local r = alive(player)
+		if
+			not self.securityCleared
+			or self.laneCleared
+			or not r
+			or (r.Position - kit.Position).Magnitude > 9
+		then
+			return
+		end
+		self.laneCleared, self.stage = true, 2
+		checkpoint.CFrame = CFrame.new(-18, 0, -96)
+		kitPrompt.Enabled = false
+		kitLabel.Text = "KIT SECURED / B AT MAINTENANCE FORGE"
+		rewardCrew("lane", 180, 0)
+	end)
 	function self.extract(p: BasePart): boolean
+		if p == coupling then
+			if not self.started or self.feedRestored then
+				return false
+			end
+			self.feedRestored = true
+			feedLabel.Text = "LOADING LINE ONLINE / SCRAP FEEDS READY"
+			for _, d in self.sources do
+				if d.key == "ammo:lane:b" then
+					d.part:SetAttribute("ExtractionLocked", false)
+				end
+			end
+			TweenService:Create(
+				drive,
+				TweenInfo.new(1.2),
+				{ CFrame = drive.CFrame * CFrame.Angles(math.pi, 0, 0) }
+			):Play()
+			return true
+		end
 		for _, e in self.enemies do
 			for _, c in e.components do
 				if p == c.part then
@@ -50608,7 +50675,12 @@ function Contract.build(
 				end
 			end
 			if belongs then
-				if e.hp <= 0 or not self.started or (e == boss and not self.laneCleared) then
+				if
+					e.hp <= 0
+					or not self.started
+					or not self.feedRestored
+					or (e == boss and not self.routeOpen)
+				then
 					return true, 0, "SECURITY LOCKED"
 				end
 				local now = os.clock()
@@ -50616,6 +50688,10 @@ function Contract.build(
 				if e == carrier then
 					protected = not e.components[1].part:GetAttribute("Depleted")
 						and hit.Instance == e.components[1].part
+				elseif e == gunner then
+					protected = carrier.hp > 0
+						and not carrier.components[1].part:GetAttribute("Depleted")
+						and (carrier.hull.Position - e.hull.Position).Magnitude < 18
 				elseif e == boss then
 					protected = now > e.recovery
 						and now > e.stagger
@@ -50654,17 +50730,9 @@ function Contract.build(
 						prompt.Enabled = true
 						terminalText.Text = "WARDEN DISABLED\nF / RESTART THE SEPARATOR"
 					elseif carrier.hp == 0 and gunner.hp == 0 then
-						if self.wave < 3 then
-							rewardCrew("wave:" .. self.wave, 40, 0)
-							self.wave += 1
-							self.nextWaveAt = now + 5
-						else
-							self.laneCleared = true
-							checkpoint.CFrame = CFrame.new(-18, 0, -96)
-							self.stage = 2
-
-							rewardCrew("lane", 55, 0)
-						end
+						self.securityCleared = true
+						kitPrompt.Enabled = true
+						kitLabel.Text = "SECURITY DISABLED / F TO RECOVER KIT"
 					end
 				end
 				return true,
@@ -50694,7 +50762,17 @@ function Contract.build(
 				end
 			end
 			self.cycle += 1
-			self.wave, self.nextWaveAt, self.routeOpen = 1, 0, false
+			self.routeOpen, self.feedRestored, self.securityCleared = false, false, false
+			coupling:SetAttribute("Depleted", false)
+			coupling.Transparency, coupling.CanQuery = 0, true
+			feedLabel.Text = "HOLD E / REMOVE FEED JAM"
+			kitPrompt.Enabled = false
+			kitLabel.Text = "INDUCTION KIT / SECURITY LOCKED"
+			for _, d in self.sources do
+				if d.key == "ammo:lane:b" then
+					d.part:SetAttribute("ExtractionLocked", true)
+				end
+			end
 			gateText.Text = "SECURITY LOCKED\nCLEAR CONTRACT + FORGE INDUCTION"
 			checkpoint.CFrame = CFrame.new(0, 0, -55)
 			self.complete = false
@@ -50744,7 +50822,12 @@ function Contract.build(
 					) then 19
 					else 8,
 				0.06,
-				if e == boss and not e.components[2].part:GetAttribute("Depleted") then 15 else 7
+				if e == gunner
+					then 18
+					else if e == boss
+							and not e.components[2].part:GetAttribute("Depleted")
+						then 15
+						else 7
 			),
 			Vector3.new(target.X, -0.42, target.Z),
 			amber
@@ -50799,12 +50882,6 @@ function Contract.build(
 			sound:Play()
 			Debris:AddItem(sound, 2)
 		end
-		if self.nextWaveAt > 0 and now >= self.nextWaveAt then
-			self.nextWaveAt = 0
-			resetEnemy(carrier)
-			resetEnemy(gunner)
-			carrier.nextAttack, gunner.nextAttack = now + 2, now + 3
-		end
 		if not self.started then
 			return
 		end
@@ -50820,7 +50897,7 @@ function Contract.build(
 		elseif now - self.lastOccupied > 8 and not self.complete then
 			for _, e in self.enemies do
 				if
-					(not self.laneCleared and e ~= boss)
+					(not self.laneCleared and not self.securityCleared and e ~= boss)
 					or (self.laneCleared and e == boss and e.hp > 0)
 				then
 					resetEnemy(e)
@@ -50838,7 +50915,7 @@ function Contract.build(
 		for _, e in self.enemies do
 			local enabled = if e == boss
 				then self.routeOpen
-				else not self.laneCleared and self.nextWaveAt == 0
+				else self.feedRestored and not self.securityCleared
 			local target: BasePart? = nil
 			for _, p in Players:GetPlayers() do
 				local r = alive(p)
@@ -50858,9 +50935,16 @@ function Contract.build(
 				end
 			end
 			if e == carrier and target and e.hp > 0 and now > e.stagger and e.windup == 0 then
-				local dz = math.clamp(target.Position.Z - e.base.Position.Z, -dt * 2.2, dt * 2.2)
-				e.base = CFrame.new(3, e.base.Y, math.clamp(e.base.Z + dz, -90, -69))
-					* e.base.Rotation
+				local speed = if e.components[1].part:GetAttribute("Depleted") then 4.5 else 3.2
+				local dz =
+					math.clamp(target.Position.Z - e.base.Position.Z, -dt * speed, dt * speed)
+				local dx =
+					math.clamp(target.Position.X - e.base.Position.X, -dt * speed, dt * speed)
+				e.base = CFrame.new(
+					math.clamp(e.base.X + dx, -17, 14),
+					e.base.Y,
+					math.clamp(e.base.Z + dz, -87, -69)
+				) * e.base.Rotation
 			end
 			if target and e.hp > 0 and e.windup == 0 and now > e.stagger then
 				local flat = Vector3.new(target.Position.X, e.base.Y, target.Position.Z)
@@ -50971,9 +51055,7 @@ function Contract.build(
 				and now >= e.stagger
 			then
 				attack(e, target.Position, now)
-				if e ~= boss then
-					e.windup += (3 - self.wave) * 0.12
-				end
+				-- Each committed warning stays readable; pressure comes from supply positions.
 			end
 		end
 	end
@@ -50983,7 +51065,7 @@ return Contract
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX98ecf9b8877446298bb45ee8fde6908b">
+      <Item class="ModuleScript" referent="RBXab45c76893544f2683b965e4f24d03ac">
         <Properties>
           <string name="Name">Dressing</string>
           <string name="Source"><![CDATA[--!strict
@@ -51431,7 +51513,7 @@ return Dressing
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXf553b8f288a84d61b6d804d43e6864b7">
+      <Item class="ModuleScript" referent="RBX608391f2c0454bf9a4df1798fd7f6a64">
         <Properties>
           <string name="Name">Economy</string>
           <string name="Source"><![CDATA[--!strict
@@ -51485,7 +51567,7 @@ return Economy
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Script" referent="RBX5922880de0fd4bd7bd6d279832fbc156">
+      <Item class="Script" referent="RBXe78837d87ce1499597b1819536a1ffbf">
         <Properties>
           <string name="Name">Main</string>
           <token name="RunContext">0</token>
@@ -51767,7 +51849,8 @@ local function sync(p: Player, message: string?, reward: any?)
 		owned = s.ledger.induction,
 		inductionKit = s.ledger.inductionKit,
 		inductionCost = Economy.inductionCost,
-		contractWave = if contract then contract.wave else 1,
+		feedRestored = if contract then contract.feedRestored else false,
+		securityCleared = if contract then contract.securityCleared else false,
 		routeOpen = if contract then contract.routeOpen else false,
 		equipped = s.equipped,
 		forge = s.forge,
@@ -51809,7 +51892,7 @@ contract = require(script.Parent.Contract).build(
 		sync(
 			p,
 			if key:match(":lane$")
-				then "CONTRACT COMPLETE • +55 Salvage • INDUCTION KIT SECURED"
+				then "LOADING LINE RESTORED • +180 Salvage • INDUCTION KIT SECURED"
 				elseif
 					key:find(":wave:", 1, true)
 				then "SECURITY WAVE CLEARED • +40 Salvage • next crew incoming"
@@ -52725,7 +52808,7 @@ end)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX3ec54078a8c24f57ba876acf7b7f3272">
+      <Item class="ModuleScript" referent="RBXde87bdd2c5f74846bd0e643c089bcfa1">
         <Properties>
           <string name="Name">Processing</string>
           <string name="Source"><![CDATA[--!strict
@@ -52843,7 +52926,7 @@ return Processing
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX6936531f36f24f2cbee6654fb6f1d92d">
+      <Item class="ModuleScript" referent="RBX80851d6e5db54443ae3f128314717f9e">
         <Properties>
           <string name="Name">Scavenger</string>
           <string name="Source"><![CDATA[--!strict
@@ -52979,7 +53062,7 @@ return Scavenger
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXfecde39c5555419181cc016b9b1fd27e">
+      <Item class="ModuleScript" referent="RBXb75a40c3de854f3e8a5aa182597a05a8">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict

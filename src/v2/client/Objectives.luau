@@ -38,15 +38,27 @@ function Objectives.describe(
 			"Separator Warden hull"
 	end
 	if stage == 1 then
+		if not s.feedRestored then
+			return 5,
+				"RESTORE THE LOADING LINE",
+				"Hold E: remove the jammed coupling to power the scrap feeds.",
+				"Jammed feed coupling"
+		end
+		if s.securityCleared then
+			return 6,
+				"RECOVER THE INDUCTION KIT",
+				"F at the locker: kit and 180 Salvage cover your Forge fitting.",
+				"Induction kit locker"
+		end
 		return 6,
-			"CLEAR SECURITY / WAVE " .. (s.contractWave or 1) .. " OF 3",
-			"Clear both machines. Pull the carrier shield during recovery. Final wave rewards the Induction kit.",
+			"DISABLE LOADING SECURITY",
+			"Carrier guards supply; Sentry covers the lane. Pull the shield during recovery or flank.",
 			"Shield Carrier hull"
 	end
 	if s.processingReleased then
 		return 5,
 			"OPEN THE LOADING ROUTE",
-			"Security released. Press F at the bulkhead console ahead to start the loading contract.",
+			"Press F at the bulkhead console, then remove the loading-feed jam.",
 			"Processing lift console"
 	end
 	if s.hits > 0 then
