@@ -812,14 +812,36 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		end
 		local captured: BasePart? = nil
 		if #s.held < capacity and d.kind ~= "ferrite" then
-			local metal =
-				part("Loaded metal", d.part.Size, d.part.CFrame, d.part.Color, d.part.Material)
-			metal.Shape = d.part.Shape
+			-- Clone the physical silhouette, never source logic or depletion state.
+			local metal = d.part:Clone()
+			for _, child in metal:GetChildren() do
+				if
+					not (
+						child:IsA("DataModelMesh")
+						or child:IsA("SurfaceAppearance")
+						or child:IsA("Decal")
+						or child:IsA("Texture")
+					)
+				then
+					child:Destroy()
+				end
+			end
+			for name in metal:GetAttributes() do
+				metal:SetAttribute(name, nil)
+			end
+			metal.Name = "Loaded metal"
+			metal.Anchored = true
+			metal.Transparency, metal.LocalTransparencyModifier = 0, 0
 			metal:SetAttribute("SourceName", d.part.Name)
 			metal:SetAttribute("PullOrigin", d.part.CFrame)
 			local heavy = d.part:GetAttribute("MetalClass") == "Heavy"
 			metal:SetAttribute("MetalClass", if heavy then "Heavy" else "Light")
-			metal:SetAttribute("PullDuration", if heavy then 0.92 else Motion.pullTime)
+			metal:SetAttribute(
+				"PullDuration",
+				if heavy
+					then Profiles.get(s.equipped).pullHeavy
+					else Profiles.get(s.equipped).pullLight
+			)
 			-- Preserve source proportions and material, including detachable plates.
 			metal.Size = d.part.Size
 				* math.min(
@@ -831,6 +853,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			metal.CanQuery = false
 			metal.CanTouch = false
 			metal:SetAttribute("Owner", p.UserId)
+			metal:SetAttribute("EquipmentTier", s.equipped)
 			if s.equipped == 2 then
 				local a = Instance.new("Attachment")
 				a.Parent = metal
@@ -846,6 +869,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			s.captures[metal] = { time = now, origin = metal.CFrame }
 			table.insert(s.held, metal)
 			metal:SetAttribute("RailSlot", #s.held)
+			metal.Parent = world
 		end
 		animate(p, "pull", d.part.Position, captured, s.equipped)
 		sync(
@@ -992,7 +1016,9 @@ RunService.Heartbeat:Connect(function(dt)
 					math.clamp(-velocity.Y * 0.012, -0.2, 0.2),
 					math.clamp(-velocity.Z * 0.018, -0.35, 0.35)
 				)
-				local desired = r.CFrame * CFrame.new(lag) * Motion.rail(s.equipped, i, now)
+				local desired = r.CFrame
+					* CFrame.new(lag)
+					* Motion.rail(s.equipped, i, now, metal.Size, #s.held)
 				local capture = s.captures[metal]
 				local pullDuration = metal:GetAttribute("PullDuration") or Motion.pullTime
 				if capture and now - capture.time < pullDuration then

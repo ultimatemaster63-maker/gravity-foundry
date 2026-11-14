@@ -68,15 +68,17 @@ function Motion.sample(kind: string, elapsed: number): (number, number, number)
 	end
 	return 0, 0, 0
 end
-function Motion.rail(tier: number, slot: number, t: number): CFrame
+function Motion.rail(tier: number, slot: number, t: number, size: Vector3?, count: number?): CFrame
 	local side = if slot % 2 == 1 then -1 else 1
 	local row = math.floor((slot - 1) / 2)
-	-- Rusthand: two low shoulder rails. Induction: a wider, raised four-point rack.
-	local width = if tier == 2 then 2.25 + row * 0.48 else 2.05
-	local y = if tier == 2 then 0.65 + row * 1.05 else 0.35
-	return CFrame.new(side * width, y + math.sin(t * 2.1 + slot) * 0.055, -2.8 + row * 0.65)
-		* CFrame.Angles(0, side * 0.13, side * 0.10 + math.sin(t * 1.7 + slot) * 0.025)
+	local extent = if size then math.max(size.X, size.Y, size.Z) * 0.5 else 1
+	local width = (if tier == 2 then 2.15 else 2.05) + extent * 0.35 + row * (1.25 + extent * 0.3)
+	local y = if slot == 1 then 0.1 else 0.55 + row * 0.35
+	local depth = -2.7 + row * (1.6 + extent * 0.35) + (if count and count > 2 then 0.1 else 0)
+	return CFrame.new(side * width, y + math.sin(t * 2.1 + slot) * 0.04, depth)
+		* CFrame.Angles(0.08, side * 0.13, side * 0.08 + math.sin(t * 1.7 + slot) * 0.018)
 end
+
 function Motion.pull(
 	origin: CFrame,
 	destination: CFrame,
@@ -93,7 +95,7 @@ function Motion.pull(
 	end
 	local t =
 		math.clamp((elapsed - resistance) / ((duration or Motion.pullTime) - resistance), 0, 1)
-	t = 1 - (1 - t) ^ 2
+	t = t * t * (3 - 2 * t)
 	local a = origin.Position + Vector3.new(0, 0.16, 0)
 	local c = destination.Position
 	-- Approach the storage lane from above rather than passing through the pilot.

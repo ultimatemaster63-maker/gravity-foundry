@@ -1,6 +1,7 @@
 --!strict
 -- Shared forgiving selection; the server supplies its own readiness and sight checks.
 local Targeting = {}
+local Profiles = require(script.Parent.MagneticProfiles)
 -- Stock on adjacent outlets must not occlude one another. Solid machinery and
 -- walls still block the field; cosmetic geometry is already non-queryable.
 function Targeting.visible(
@@ -48,7 +49,7 @@ function Targeting.status(
 	if (source.Position - origin).Magnitude > reach then
 		return "OUT OF RANGE"
 	end
-	if source:GetAttribute("MetalClass") == "Heavy" and tier ~= 2 then
+	if source:GetAttribute("MetalClass") == "Heavy" and not Profiles.get(tier).heavy then
 		return "REQUIRES INDUCTION"
 	end
 	if not visible then

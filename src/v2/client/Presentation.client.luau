@@ -2,10 +2,10 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local shared = game.ReplicatedStorage:WaitForChild("GravityFoundryShared")
+local Profiles = require(shared:WaitForChild("MagneticProfiles"))
 local Motion = require(shared:WaitForChild("Motion"))
 local FX = require(script.Parent.MagneticFX)
 local remote = shared:WaitForChild("V2Motion") :: RemoteEvent
-local jade = Color3.fromRGB(131, 191, 178)
 local animations: { [Player]: any } = {}
 local rigs: { [Player]: any } = {}
 local function joint(i: Instance?): boolean
@@ -41,7 +41,8 @@ local function rig(p: Player): any
 	}
 	local glow = Instance.new("Highlight")
 	glow.Name, glow.Adornee, glow.Enabled = "Active magnetic housing", gear, false
-	glow.FillColor, glow.OutlineColor = jade, Color3.fromRGB(205, 255, 235)
+	glow.FillColor, glow.OutlineColor =
+		Profiles.get(p:GetAttribute("V2Equipment") or 1).color, Color3.fromRGB(205, 255, 235)
 	glow.FillTransparency, glow.OutlineTransparency = 0.72, 0.05
 	glow.DepthMode, glow.Parent = Enum.HighlightDepthMode.Occluded, gear
 	r.glow = glow
@@ -59,6 +60,12 @@ end
 remote.OnClientEvent:Connect(function(event)
 	FX.event(event)
 	local actor = event.actor
+	if event.kind == "launch" and event.metal and event.metal:GetAttribute("Volley") then
+		local active = animations[actor]
+		if active and active.kind == "launch" and event.time - active.start < 0.08 then
+			return
+		end
+	end
 	if typeof(actor) == "Instance" and actor:IsA("Player") then
 		animations[actor] =
 			{ kind = event.kind, start = event.time, target = event.target, tier = event.tier }
@@ -87,6 +94,7 @@ RunService.PreSimulation:Connect(function(dt)
 		local r = rig(p)
 		if r then
 			local a = animations[p]
+			local profile = Profiles.get(p:GetAttribute("V2Equipment") or 1)
 			local shoulder, elbow, energy = 0, 0, 0
 			if a then
 				local elapsed = now - a.start
@@ -118,10 +126,11 @@ RunService.PreSimulation:Connect(function(dt)
 				r.elbow.Transform = r.bend * r.elbow.Transform
 			end
 			for _, j in r.joints do
-				j.Transform = CFrame.new(0, (j:GetAttribute("Stroke") or 0.12) * energy, 0)
+				j.Transform =
+					CFrame.new(0, (j:GetAttribute("Stroke") or 0.12) * energy * profile.stroke, 0)
 			end
 			for _, coil in r.coils do
-				coil.part.Color = coil.color:Lerp(jade, energy * 0.9)
+				coil.part.Color = coil.color:Lerp(profile.color, energy * 0.9)
 				coil.part.Material = if energy > 0.35 then Enum.Material.Neon else coil.material
 			end
 			if r.light then

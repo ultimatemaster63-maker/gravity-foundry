@@ -9,6 +9,7 @@ StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 local UI = require(script.Parent.Instrument)
 local Objectives = require(script.Parent.Objectives)
+local MagneticFX = require(script.Parent.MagneticFX)
 local player = Players.LocalPlayer
 local shared = game.ReplicatedStorage:WaitForChild("GravityFoundryShared")
 local remote = shared:WaitForChild("V2Action") :: RemoteEvent
@@ -907,6 +908,7 @@ RunService.RenderStepped:Connect(function(dt)
 	ledger.Position = UDim2.new(1, -244, 0, if size.X < 800 then 120 else 16)
 	if not state or open or not h or h.Health <= 0 then
 		player:SetAttribute("V2PullActive", false)
+		MagneticFX.target(nil, "UNAVAILABLE")
 		context.Visible = false
 		marker.Enabled = false
 		highlight.Enabled = false
@@ -924,6 +926,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local body = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local selectedStatus = if source and body then sourceStatus(source, body) else "UNAVAILABLE"
 	player:SetAttribute("V2PullActive", held and selectedStatus == "READY")
+	MagneticFX.target(source, selectedStatus)
 	if source or hit then
 		local p = source or (hit :: RaycastResult).Instance
 		local key = p:GetAttribute("NodeKey")
