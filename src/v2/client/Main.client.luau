@@ -617,6 +617,13 @@ local function sourceTarget(): BasePart?
 	if os.clock() - sourceClock > 0.25 then
 		sourceClock = os.clock()
 		sourceCache = {}
+		for p, h in sourceHints do
+			if not p.Parent then
+				h:Destroy()
+				sourceHints[p] = nil
+				stockLabels[p] = nil
+			end
+		end
 		for _, p in runtime:GetChildren() do
 			if p:IsA("BasePart") and p:GetAttribute("NodeKey") then
 				table.insert(sourceCache, p)
@@ -635,12 +642,12 @@ local function sourceTarget(): BasePart?
 					and not state.depleted[p:GetAttribute("NodeKey")]
 				h.OutlineColor = if state.stored >= state.capacity
 						and not p:GetAttribute("CurrencyOnly")
+						and not p:GetAttribute("Component")
 					then UI.amber
 					else UI.jade
 				if
-					p:GetAttribute("CombatSupply")
-					or p:GetAttribute("MetalClass") == "Heavy"
-					or p:GetAttribute("CurrencyOnly")
+					not p:GetAttribute("CombatSupply")
+					and (p:GetAttribute("MetalClass") == "Heavy" or p:GetAttribute("CurrencyOnly"))
 				then
 					local label = stockLabels[p]
 					if not label then
@@ -664,6 +671,7 @@ local function sourceTarget(): BasePart?
 					local cooling = state.depleted[p:GetAttribute("NodeKey")]
 					local stockBoard = label.Parent :: BillboardGui
 					stockBoard.Enabled = not p:GetAttribute("Depleted")
+						and (p.Position - root.Position).Magnitude < 10
 					label.Text = if p:GetAttribute("CurrencyOnly")
 						then "FERRITE / CURRENCY ONLY\nNO AMMUNITION"
 						else (if p:GetAttribute("CombatSupply")
@@ -1056,14 +1064,20 @@ RunService.RenderStepped:Connect(function(dt)
 		local pad = UIS:GetLastInputType() == Enum.UserInputType.Gamepad1
 		local pullKey = if UIS.TouchEnabled then "PULL" elseif pad then "L2" else "E"
 		local launchKey = if UIS.TouchEnabled then "LAUNCH" elseif pad then "R2" else "CLICK"
-		objectiveBody = (if lesson == 2 then launchKey else pullKey) .. " • " .. objectiveBody
+		objectiveBody = (
+			if lesson == 2 or (lesson == 1 and state.stored >= state.capacity)
+				then launchKey
+				else pullKey
+		)
+			.. " • "
+			.. objectiveBody
 	end
 	heading.Text, instruction.Text = head, objectiveBody
 	heading.TextSize = if #head > 27 then 17 else 19
 	instruction.TextSize = 14
-	step.Text = if os.clock() < introUntil
-		then "NEW CONTRACT / RESTORE THE LOADING LINE"
-		else string.format("RESTORE THE LOADING LINE / %02d", id)
+	step.Text = if lesson >= 1 and lesson <= 3
+		then "MAGNETIC CALIBRATION / " .. lesson .. " OF 3"
+		else "GRAVITY FOUNDRY / ACTIVE OBJECTIVE"
 	if markerClock > 0.25 then
 		markerClock = 0
 		local nearest: BasePart? = nil

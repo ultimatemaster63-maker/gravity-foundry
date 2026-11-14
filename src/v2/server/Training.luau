@@ -25,11 +25,11 @@ function Training.build(part: any, deposits: { any }): any
 	local scrap = part(
 		"Training steel bracket",
 		Vector3.new(1.8, 0.5, 1.2),
-		CFrame.new(2, 1.1, 9),
+		CFrame.new(0, 2.3, 5),
 		copper,
 		Enum.Material.CorrodedMetal
 	)
-	part("Training stock cradle", Vector3.new(3, 0.4, 2), CFrame.new(2, 0.6, 9), steel)
+	part("Training stock cradle", Vector3.new(3, 0.4, 2), CFrame.new(0, 1.8, 5), steel)
 	scrap:SetAttribute("NodeKey", "training:scrap")
 	scrap:SetAttribute("Resource", "Ammunition")
 	table.insert(

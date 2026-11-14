@@ -81,6 +81,15 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 		local pos = if rr
 			then rr.Position + rr.CFrame.RightVector * 3 + Vector3.yAxis
 			else d.part.Position + Vector3.new(4, 2, 0)
+		if rr then
+			local params = RaycastParams.new()
+			params.FilterDescendantsInstances = { player.Character :: Model }
+			local origin = rr.Position + Vector3.yAxis
+			local hit = workspace:Raycast(origin, pos - origin, params)
+			if hit then
+				pos = hit.Position - rr.CFrame.RightVector * 1.5
+			end
+		end
 		p.CFrame = CFrame.new(pos)
 		p.Size *= math.min(1, 2.5 / math.max(p.Size.X, p.Size.Y, p.Size.Z))
 		p:SetAttribute("NodeKey", "drop:" .. serial)

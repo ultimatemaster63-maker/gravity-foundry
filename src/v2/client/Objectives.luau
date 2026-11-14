@@ -7,6 +7,12 @@ function Objectives.describe(
 	_inFlight: boolean?
 ): (number, string, string, string)
 	local lesson = s.tutorialStage
+	if lesson == 1 and s.stored >= s.capacity then
+		return 21,
+			"FREE A STORAGE SLOT",
+			"Launch one round, then pull the training bracket.",
+			"Practice target"
+	end
 	if lesson == 1 then
 		return 21, "PULL METAL", "Pull the steel bracket from its cradle.", "Training steel bracket"
 	end

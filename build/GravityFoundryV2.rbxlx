@@ -42281,11 +42281,11 @@ YzdmMWM0NDRl</BinaryString>
         <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
         <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003e7</UniqueId>
       </Properties>
-      <Item class="Folder" referent="RBX608b1e9d83f743c68cf520f12e983c28">
+      <Item class="Folder" referent="RBX6caff3a539d348f5b495e30c3844c6a2">
         <Properties>
           <string name="Name">GravityFoundryV2Client</string>
         </Properties>
-        <Item class="LocalScript" referent="RBXb5d98a0355a34c0cad17b0970e085909">
+        <Item class="LocalScript" referent="RBXfc5add1b1730484eb2abb2595906cda9">
           <Properties>
             <string name="Name">CombatCamera</string>
             <string name="Source"><![CDATA[--!strict
@@ -42366,7 +42366,7 @@ RunService:BindToRenderStep(
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBXebe4240bc08343a5a0a84026655cae62">
+        <Item class="ModuleScript" referent="RBX8bdc6d40595c424ba6bc382cce64d05b">
           <Properties>
             <string name="Name">Instrument</string>
             <string name="Source"><![CDATA[--!strict
@@ -42453,7 +42453,7 @@ return UI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBXd9cf6ae209f44734a40ee2e88318d9d0">
+        <Item class="ModuleScript" referent="RBX607a94a1e889415095d1bee4ffc55eba">
           <Properties>
             <string name="Name">MagneticFX</string>
             <string name="Source"><![CDATA[--!strict
@@ -43113,7 +43113,7 @@ return FX
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX75cdfd017fe44f33ab464dbc7c00bae1">
+        <Item class="LocalScript" referent="RBX06a4228ab6af4edf8171e9e30d1191f3">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[--!strict
@@ -43735,6 +43735,13 @@ local function sourceTarget(): BasePart?
 	if os.clock() - sourceClock > 0.25 then
 		sourceClock = os.clock()
 		sourceCache = {}
+		for p, h in sourceHints do
+			if not p.Parent then
+				h:Destroy()
+				sourceHints[p] = nil
+				stockLabels[p] = nil
+			end
+		end
 		for _, p in runtime:GetChildren() do
 			if p:IsA("BasePart") and p:GetAttribute("NodeKey") then
 				table.insert(sourceCache, p)
@@ -43753,12 +43760,12 @@ local function sourceTarget(): BasePart?
 					and not state.depleted[p:GetAttribute("NodeKey")]
 				h.OutlineColor = if state.stored >= state.capacity
 						and not p:GetAttribute("CurrencyOnly")
+						and not p:GetAttribute("Component")
 					then UI.amber
 					else UI.jade
 				if
-					p:GetAttribute("CombatSupply")
-					or p:GetAttribute("MetalClass") == "Heavy"
-					or p:GetAttribute("CurrencyOnly")
+					not p:GetAttribute("CombatSupply")
+					and (p:GetAttribute("MetalClass") == "Heavy" or p:GetAttribute("CurrencyOnly"))
 				then
 					local label = stockLabels[p]
 					if not label then
@@ -43782,6 +43789,7 @@ local function sourceTarget(): BasePart?
 					local cooling = state.depleted[p:GetAttribute("NodeKey")]
 					local stockBoard = label.Parent :: BillboardGui
 					stockBoard.Enabled = not p:GetAttribute("Depleted")
+						and (p.Position - root.Position).Magnitude < 10
 					label.Text = if p:GetAttribute("CurrencyOnly")
 						then "FERRITE / CURRENCY ONLY\nNO AMMUNITION"
 						else (if p:GetAttribute("CombatSupply")
@@ -44174,14 +44182,20 @@ RunService.RenderStepped:Connect(function(dt)
 		local pad = UIS:GetLastInputType() == Enum.UserInputType.Gamepad1
 		local pullKey = if UIS.TouchEnabled then "PULL" elseif pad then "L2" else "E"
 		local launchKey = if UIS.TouchEnabled then "LAUNCH" elseif pad then "R2" else "CLICK"
-		objectiveBody = (if lesson == 2 then launchKey else pullKey) .. " • " .. objectiveBody
+		objectiveBody = (
+			if lesson == 2 or (lesson == 1 and state.stored >= state.capacity)
+				then launchKey
+				else pullKey
+		)
+			.. " • "
+			.. objectiveBody
 	end
 	heading.Text, instruction.Text = head, objectiveBody
 	heading.TextSize = if #head > 27 then 17 else 19
 	instruction.TextSize = 14
-	step.Text = if os.clock() < introUntil
-		then "NEW CONTRACT / RESTORE THE LOADING LINE"
-		else string.format("RESTORE THE LOADING LINE / %02d", id)
+	step.Text = if lesson >= 1 and lesson <= 3
+		then "MAGNETIC CALIBRATION / " .. lesson .. " OF 3"
+		else "GRAVITY FOUNDRY / ACTIVE OBJECTIVE"
 	if markerClock > 0.25 then
 		markerClock = 0
 		local nearest: BasePart? = nil
@@ -44236,7 +44250,7 @@ remote:FireServer("state")
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX302802055101456d8417f480c7255b70">
+        <Item class="ModuleScript" referent="RBX3be78c85a2674efc91d931e347a287a5">
           <Properties>
             <string name="Name">Objectives</string>
             <string name="Source"><![CDATA[--!strict
@@ -44248,6 +44262,12 @@ function Objectives.describe(
 	_inFlight: boolean?
 ): (number, string, string, string)
 	local lesson = s.tutorialStage
+	if lesson == 1 and s.stored >= s.capacity then
+		return 21,
+			"FREE A STORAGE SLOT",
+			"Launch one round, then pull the training bracket.",
+			"Practice target"
+	end
 	if lesson == 1 then
 		return 21, "PULL METAL", "Pull the steel bracket from its cradle.", "Training steel bracket"
 	end
@@ -44336,7 +44356,7 @@ return Objectives
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBXa6e1c6a7ad7d474aaf8752491a421469">
+        <Item class="LocalScript" referent="RBXb8fb8e90e7d74b2b9bc18b29ba68d74c">
           <Properties>
             <string name="Name">Presentation</string>
             <string name="Source"><![CDATA[--!strict
@@ -44854,11 +44874,11 @@ end)
       <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
       <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003c0</UniqueId>
     </Properties>
-    <Item class="Folder" referent="RBX9e8cf7447f5944bcbff23cfc60bb7f34">
+    <Item class="Folder" referent="RBX5661c247aba749e8b2d99cacccaed5c1">
       <Properties>
         <string name="Name">GravityFoundryShared</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBXcd6f615e3e3043258ee252139c5de1ee">
+      <Item class="ModuleScript" referent="RBXe1d554808c1b4c0d8eb7024c21c23ef2">
         <Properties>
           <string name="Name">Gear</string>
           <string name="Source"><![CDATA[--!strict
@@ -45112,7 +45132,7 @@ return Gear
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX6c66d092e7e6487291484f49749ac746">
+      <Item class="ModuleScript" referent="RBXf716dae765844113af7852f4a2366c72">
         <Properties>
           <string name="Name">MagneticProfiles</string>
           <string name="Source"><![CDATA[--!strict
@@ -45156,7 +45176,7 @@ return Profiles
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX72c9632e11af4757b07e5ace6c8d3e80">
+      <Item class="ModuleScript" referent="RBX973316270ed449ceabbfb4690bbd9899">
         <Properties>
           <string name="Name">Motion</string>
           <string name="Source"><![CDATA[--!strict
@@ -45290,7 +45310,7 @@ return Motion
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX0af5a281bff548d7b9995237eaabf58e">
+      <Item class="ModuleScript" referent="RBX30dd3cf5133949b9b7a765263570ebd3">
         <Properties>
           <string name="Name">Targeting</string>
           <string name="Source"><![CDATA[--!strict
@@ -50115,11 +50135,11 @@ ZXNoIHRyYW5zZm9ybXM=]]></BinaryString>
       <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
       <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003c1</UniqueId>
     </Properties>
-    <Item class="Folder" referent="RBX8f328e52a60e4e0f9c70115ada040dd9">
+    <Item class="Folder" referent="RBX518b036eb1ee4c17969655f8bbb44a9e">
       <Properties>
         <string name="Name">GravityFoundryV2Server</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBX6a435d9964cc43ed83f47644b4487695">
+      <Item class="ModuleScript" referent="RBX3e89631c42b042fbaed49999e5768b23">
         <Properties>
           <string name="Name">Combat</string>
           <string name="Source"><![CDATA[--!strict
@@ -50134,7 +50154,7 @@ return Combat
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX5e81fa9548f24ce99bc739d28235f4b2">
+      <Item class="ModuleScript" referent="RBXd88ffee6381c4948b0738db5032083bd">
         <Properties>
           <string name="Name">Contract</string>
           <string name="Source"><![CDATA[--!strict
@@ -51148,7 +51168,7 @@ return Contract
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX268cf8bb345b4dd6a70882dc2c400c0b">
+      <Item class="ModuleScript" referent="RBX35305749fb1b4ef8ac0467cf123bd6b3">
         <Properties>
           <string name="Name">Dressing</string>
           <string name="Source"><![CDATA[--!strict
@@ -51596,7 +51616,7 @@ return Dressing
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXde7291ef75584970a8259d178c7783ab">
+      <Item class="ModuleScript" referent="RBXdd69bfc2173c4646ae706950f937739a">
         <Properties>
           <string name="Name">Economy</string>
           <string name="Source"><![CDATA[--!strict
@@ -51650,7 +51670,7 @@ return Economy
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Script" referent="RBXc5a2992a56484ad19b28c6ef7f0baa14">
+      <Item class="Script" referent="RBX4f4c5840b75d40f4b4443b5a5a144393">
         <Properties>
           <string name="Name">Main</string>
           <token name="RunContext">0</token>
@@ -52945,7 +52965,7 @@ end)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX3ffb6c8c4a1b467b915dac9697e32372">
+      <Item class="ModuleScript" referent="RBXb9f8c3c7876b47cb96aa0105b0026420">
         <Properties>
           <string name="Name">Processing</string>
           <string name="Source"><![CDATA[--!strict
@@ -53063,7 +53083,7 @@ return Processing
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXba0ed39a678f46f79ecd3918871d75b4">
+      <Item class="ModuleScript" referent="RBX7f101a7e1fad44d88d13c07807936145">
         <Properties>
           <string name="Name">Scavenger</string>
           <string name="Source"><![CDATA[--!strict
@@ -53199,7 +53219,7 @@ return Scavenger
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX3c83ea70e4254d13843eddf0fce6bbe2">
+      <Item class="ModuleScript" referent="RBX7bc2f5fa278945b3b78db36b5c5fee1e">
         <Properties>
           <string name="Name">Supplies</string>
           <string name="Source"><![CDATA[--!strict
@@ -53285,6 +53305,15 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 		local pos = if rr
 			then rr.Position + rr.CFrame.RightVector * 3 + Vector3.yAxis
 			else d.part.Position + Vector3.new(4, 2, 0)
+		if rr then
+			local params = RaycastParams.new()
+			params.FilterDescendantsInstances = { player.Character :: Model }
+			local origin = rr.Position + Vector3.yAxis
+			local hit = workspace:Raycast(origin, pos - origin, params)
+			if hit then
+				pos = hit.Position - rr.CFrame.RightVector * 1.5
+			end
+		end
 		p.CFrame = CFrame.new(pos)
 		p.Size *= math.min(1, 2.5 / math.max(p.Size.X, p.Size.Y, p.Size.Z))
 		p:SetAttribute("NodeKey", "drop:" .. serial)
@@ -53374,7 +53403,7 @@ return Supplies
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX7261f0bde0874011bb735370c1197c2b">
+      <Item class="ModuleScript" referent="RBX9752b6e47b4845e181138d4ce2db1ec0">
         <Properties>
           <string name="Name">Training</string>
           <string name="Source"><![CDATA[--!strict
@@ -53404,11 +53433,11 @@ function Training.build(part: any, deposits: { any }): any
 	local scrap = part(
 		"Training steel bracket",
 		Vector3.new(1.8, 0.5, 1.2),
-		CFrame.new(2, 1.1, 9),
+		CFrame.new(0, 2.3, 5),
 		copper,
 		Enum.Material.CorrodedMetal
 	)
-	part("Training stock cradle", Vector3.new(3, 0.4, 2), CFrame.new(2, 0.6, 9), steel)
+	part("Training stock cradle", Vector3.new(3, 0.4, 2), CFrame.new(0, 1.8, 5), steel)
 	scrap:SetAttribute("NodeKey", "training:scrap")
 	scrap:SetAttribute("Resource", "Ammunition")
 	table.insert(
@@ -53456,7 +53485,7 @@ return Training
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX30f189c84aa149efa5f6c471101f9fd1">
+      <Item class="ModuleScript" referent="RBX85b7755dfcbf4a5ba908920d40c0a2ae">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict
