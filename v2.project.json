@@ -17,6 +17,9 @@
         },
         "Targeting": {
           "$path": "src/v2/shared/Targeting.luau"
+        },
+        "MagneticProfiles": {
+          "$path": "src/v2/shared/MagneticProfiles.luau"
         }
       }
     },

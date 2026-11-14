@@ -5,6 +5,7 @@ local TweenService = game:GetService("TweenService")
 local Economy = require(script.Parent.Economy)
 local Scavenger = require(script.Parent.Scavenger)
 local Gear = require(game.ReplicatedStorage.GravityFoundryShared.Gear)
+local Profiles = require(game.ReplicatedStorage.GravityFoundryShared.MagneticProfiles)
 local Motion = require(game.ReplicatedStorage.GravityFoundryShared.Motion)
 local Targeting = require(game.ReplicatedStorage.GravityFoundryShared.Targeting)
 local motion = Instance.new("RemoteEvent")
@@ -261,6 +262,8 @@ local function sync(p: Player, message: string?, reward: any?)
 		reward = reward,
 		salvage = s.ledger.salvage,
 		ferrite = s.ledger.ferrite,
+		volleyReadyAt = s.volleyReadyAt,
+		volleyCharging = s.volley ~= nil,
 		stored = #s.held,
 		capacity = capacity,
 		reach = reach,
@@ -332,6 +335,7 @@ local function equip(p: Player)
 	animate(p, "equip", nil, nil, s.equipped)
 end
 local function clear(s: any)
+	s.volley = nil
 	for _, p in s.held do
 		p:Destroy()
 	end
@@ -347,6 +351,8 @@ local function join(p: Player)
 		generations = {},
 		lastPull = 0,
 		lastLaunch = 0,
+		volleyReadyAt = 0,
+		volley = nil,
 		lastRequest = 0,
 		hits = 0,
 		kills = 0,
@@ -398,6 +404,9 @@ Players.PlayerRemoving:Connect(function(p)
 	participants[p] = nil
 end)
 local function openForge(p: Player)
+	if states[p] and states[p].volley then
+		return
+	end
 	if states[p] and nearForge(p) then
 		states[p].forge = true
 		sync(p)
@@ -449,6 +458,183 @@ local function sight(
 	params.FilterDescendantsInstances = ignore
 	return workspace:Raycast(origin, direction, params)
 end
+-- Both attacks consume real held instances and use the same collision/damage route.
+local function launchMetal(
+	p: Player,
+	s: any,
+	r: BasePart,
+	metal: BasePart,
+	aim: Vector3,
+	volley: boolean
+)
+	local origin = r.Position + Vector3.new(0, 1, 0)
+	local delta = aim - origin
+	local aimedHit = sight(p, origin, delta.Unit * 90, true)
+	local destination = if aimedHit then aimedHit.Position else origin + delta.Unit * 90
+	local character = p.Character
+	local flightOrigin, flightAt = metal.CFrame, os.clock()
+	local heavy = metal:GetAttribute("MetalClass") == "Heavy"
+	local travel =
+		math.max(0.10, (destination - metal.Position).Magnitude / (if heavy then 100 else 150))
+	local damage = if heavy then 72 else 36
+	s.captures[metal] = nil
+	metal:SetAttribute("Launched", true)
+	metal:SetAttribute("Volley", volley)
+	metal:SetAttribute("FlightDuration", travel)
+	metal:SetAttribute("FlightOrigin", flightOrigin)
+	metal:SetAttribute("FlightTarget", destination)
+	metal:SetAttribute("FlightAt", workspace:GetServerTimeNow())
+	animate(p, "launch", destination, metal, s.equipped)
+	local finished = false
+	local connection: RBXScriptConnection? = nil
+	local function finish(hit: RaycastResult?, position: Vector3)
+		if finished then
+			return
+		end
+		finished = true
+		if connection then
+			connection:Disconnect()
+		end
+		metal:Destroy()
+		if states[p] ~= s or p.Character ~= character or not root(p) then
+			return
+		end
+		destination = position
+		local contractHit, contractDamage, contractMessage = false, 0, nil
+		if hit and states[p] == s then
+			contractHit, contractDamage, contractMessage = contract.hit(hit, heavy)
+		end
+		motion:FireAllClients({
+			kind = "impact",
+			position = destination,
+			normal = if hit then hit.Normal else Vector3.yAxis,
+			disabled = contractMessage ~= nil and contractMessage:find("DISABLED", 1, true) ~= nil
+				or (
+					hit ~= nil
+					and hit.Instance:IsDescendantOf(enemy)
+					and enemyHP > 0
+					and enemyHP <= damage
+				),
+			volley = volley,
+			heavy = heavy,
+			damage = if contractHit
+				then contractDamage
+				elseif hit and hit.Instance:IsDescendantOf(enemy) and enemyHP > 0 then math.min(
+					damage,
+					enemyHP
+				)
+				else nil,
+			hit = hit ~= nil,
+		})
+		if states[p] ~= s then
+			return
+		end
+		if contractHit then
+			sync(p, contractMessage)
+		elseif hit and hit.Instance == processing.pin then
+			local released = processing.hit(heavy)
+			sync(
+				p,
+				if released
+					then "Security bypassed • latch released • press F at the processing console"
+					else "Pin resists light metal • extract the heavy flywheel with Induction"
+			)
+		elseif hit and (hit.Instance == arena.target or hit.Instance == arena.targetCore) then
+			s.serial += 1
+			Economy.claim(s.ledger, "impact:" .. s.serial, "salvage", 10)
+			s.hits += 1
+			arena.target.Color = jade
+			task.delay(0.2, function()
+				arena.target.Color = steel
+			end)
+			sync(p, "Confirmed hit • +10 Salvage")
+		elseif hit and hit.Instance:IsDescendantOf(enemy) and enemyHP > 0 then
+			participants[p] = true
+			enemyHP = math.max(0, enemyHP - damage)
+			enemyHitAt = os.clock()
+			if heavy then
+				staggerUntil = os.clock() + 1.2
+			end
+			eye.Color = Color3.fromRGB(255, 225, 175)
+			sync(p, "Sentry hit • " .. damage .. " damage")
+			if enemyHP == 0 then
+				processing.hit(true)
+				defeatedAt = os.clock()
+				respawnAt = os.clock() + 15
+				task.delay(1.1, function()
+					if enemyHP == 0 then
+						for _, v in enemy:GetChildren() do
+							if v:IsA("BasePart") then
+								v.Transparency = 1
+								v.CanQuery = false
+							end
+						end
+					end
+				end)
+				for contributor in participants do
+					local cs = states[contributor]
+					if cs then
+						Economy.claim(cs.ledger, "sentry:" .. enemyGeneration, "salvage", 20)
+						cs.kills += 1
+						local unlocked = not cs.droneUnlocked
+						cs.droneUnlocked = true
+						if unlocked then
+							cs.droneActive = true
+						end
+						sync(
+							contributor,
+							if unlocked
+								then "Sentry defeated • +20 Salvage • Scavenger unlocked / V to recall"
+								else "Inspection Sentry defeated • +20 Salvage"
+						)
+					end
+				end
+				participants = {}
+			end
+		end
+	end
+	-- A rack behind cover must not originate a shot through that cover.
+	local blocked = sight(p, origin, metal.Position - origin, true)
+	if blocked then
+		finish(blocked, blocked.Position)
+		return
+	end
+	local previousTime = 0
+	connection = RunService.Heartbeat:Connect(function()
+		if not metal.Parent or states[p] ~= s or p.Character ~= character or not root(p) then
+			finished = true
+			if connection then
+				connection:Disconnect()
+			end
+			metal:Destroy()
+			return
+		end
+		local elapsed = math.min(os.clock() - flightAt, travel + Motion.releaseDelay)
+		local steps = math.clamp(math.ceil((elapsed - previousTime) / 0.025), 1, 8)
+		for i = 1, steps do
+			local at = previousTime + (elapsed - previousTime) * i / steps
+			local nextCF = Motion.flight(flightOrigin, destination, at, travel, heavy)
+			local movement = nextCF.Position - metal.Position
+			local hit = if movement.Magnitude > 0.001
+				then sight(p, metal.Position, movement, true)
+				else nil
+			if hit then
+				finish(hit, hit.Position)
+				return
+			end
+			metal.CFrame = nextCF
+		end
+		previousTime = elapsed
+		if elapsed >= travel + Motion.releaseDelay then
+			-- Check the final contact with a small numerical tolerance.
+			local direction = destination - flightOrigin.Position
+			local contact = if direction.Magnitude > 0.01
+				then sight(p, metal.Position - direction.Unit * 0.08, direction.Unit * 0.16, true)
+				else nil
+			finish(contact, if contact then contact.Position else destination)
+		end
+	end)
+end
 remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 	local s = states[p]
 	local r = root(p)
@@ -492,6 +678,11 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 	end
 	if action == "forge" then
 		openForge(p)
+		return
+	end
+	if
+		s.volley and (action == "buy" or action == "equip" or action == "pull" or action == "forge")
+	then
 		return
 	end
 	if action == "buy" or action == "equip" then
@@ -666,129 +857,72 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 					then "field rail full"
 					else "loaded")
 		)
-	elseif action == "launch" then
-		if now - s.lastLaunch < 0.4 then
+	elseif action == "launch" or action == "volley" then
+		if s.volley or now - s.lastLaunch < 0.4 then
 			return
 		end
-		s.lastLaunch = now
+		local ability = Profiles.get(s.equipped).volley
+		if action == "volley" then
+			if not ability then
+				sync(p, "Magnetic Volley requires Induction equipped")
+				return
+			end
+			if workspace:GetServerTimeNow() < s.volleyReadyAt then
+				sync(p, "Magnetic Volley cooling down")
+				return
+			end
+		end
 		if #s.held == 0 then
 			sync(p, "Hold E at a seam to load metal")
 			return
 		end
-		local origin = r.Position + Vector3.new(0, 1, 0)
-		local delta = aim - origin
-		if delta.Magnitude < 0.01 then
+		if (aim - (r.Position + Vector3.new(0, 1, 0))).Magnitude < 0.01 then
 			return
 		end
-		local metal = table.remove(s.held, 1)
-		local hit = sight(p, origin, delta.Unit * 90, true)
-		local destination = if hit then hit.Position else origin + delta.Unit * 90
-		s.captures[metal] = nil
-		metal:SetAttribute("Launched", true)
-		local heavy = metal:GetAttribute("MetalClass") == "Heavy"
-		local travel =
-			math.max(0.10, (destination - metal.Position).Magnitude / (if heavy then 85 else 150))
-		local damage = if heavy then 72 else 36
-		metal:SetAttribute("FlightDuration", travel)
-		animate(p, "launch", destination, metal, s.equipped)
-		local flightOrigin, flightAt = metal.CFrame, now
-		local connection: RBXScriptConnection
-		connection = RunService.Heartbeat:Connect(function()
-			if not metal.Parent then
-				connection:Disconnect()
+		for _, metal in s.held do
+			if not metal.Parent or s.captures[metal] then
+				sync(p, "Wait for magnetic capture to settle")
 				return
 			end
-			metal.CFrame =
-				Motion.flight(flightOrigin, destination, os.clock() - flightAt, travel, heavy)
-		end)
-		task.delay(travel + Motion.releaseDelay, function()
-			metal:Destroy()
-			local contractHit, contractDamage, contractMessage = false, 0, nil
-			if hit and states[p] == s then
-				contractHit, contractDamage, contractMessage = contract.hit(hit, heavy)
-			end
-			motion:FireAllClients({
-				kind = "impact",
-				position = destination,
-				normal = if hit then hit.Normal else Vector3.yAxis,
-				heavy = heavy,
-				damage = if contractHit
-					then contractDamage
-					elseif hit and hit.Instance:IsDescendantOf(enemy) and enemyHP > 0 then math.min(
-						damage,
-						enemyHP
-					)
-					else nil,
-				hit = hit ~= nil,
-			})
-			if states[p] ~= s then
+		end
+		s.lastLaunch = now
+		if action == "launch" then
+			local metal = table.remove(s.held, 1)
+			launchMetal(p, s, r, metal, aim, false)
+			sync(p)
+			return
+		end
+		local token, character, tier = {}, p.Character, s.equipped
+		s.volley = token
+		s.volleyReadyAt = workspace:GetServerTimeNow() + ability.cooldown
+		motion:FireAllClients({
+			actor = p,
+			kind = "volley",
+			tier = tier,
+			target = aim,
+			time = workspace:GetServerTimeNow(),
+			duration = ability.charge,
+		})
+		sync(p, "MAGNETIC VOLLEY • charging " .. #s.held .. " pieces")
+		task.delay(ability.charge, function()
+			if states[p] ~= s or s.volley ~= token then
 				return
 			end
-			if contractHit then
-				sync(p, contractMessage)
-			elseif hit and hit.Instance == processing.pin then
-				local released = processing.hit(heavy)
-				sync(
-					p,
-					if released
-						then "Security bypassed • latch released • press F at the processing console"
-						else "Pin resists light metal • extract the heavy flywheel with Induction"
-				)
-			elseif hit and (hit.Instance == arena.target or hit.Instance == arena.targetCore) then
-				s.serial += 1
-				Economy.claim(s.ledger, "impact:" .. s.serial, "salvage", 10)
-				s.hits += 1
-				arena.target.Color = jade
-				task.delay(0.2, function()
-					arena.target.Color = steel
-				end)
-				sync(p, "Confirmed hit • +10 Salvage")
-			elseif hit and hit.Instance:IsDescendantOf(enemy) and enemyHP > 0 then
-				participants[p] = true
-				enemyHP = math.max(0, enemyHP - damage)
-				enemyHitAt = os.clock()
-				if heavy then
-					staggerUntil = os.clock() + 1.2
-				end
-				eye.Color = Color3.fromRGB(255, 225, 175)
-				sync(p, "Sentry hit • " .. damage .. " damage")
-				if enemyHP == 0 then
-					processing.hit(true)
-					defeatedAt = os.clock()
-					respawnAt = os.clock() + 15
-					task.delay(1.1, function()
-						if enemyHP == 0 then
-							for _, v in enemy:GetChildren() do
-								if v:IsA("BasePart") then
-									v.Transparency = 1
-									v.CanQuery = false
-								end
-							end
-						end
-					end)
-					for contributor in participants do
-						local cs = states[contributor]
-						if cs then
-							Economy.claim(cs.ledger, "sentry:" .. enemyGeneration, "salvage", 20)
-							cs.kills += 1
-							local unlocked = not cs.droneUnlocked
-							cs.droneUnlocked = true
-							if unlocked then
-								cs.droneActive = true
-							end
-							sync(
-								contributor,
-								if unlocked
-									then "Sentry defeated • +20 Salvage • Scavenger unlocked / V to recall"
-									else "Inspection Sentry defeated • +20 Salvage"
-							)
-						end
-					end
-					participants = {}
-				end
+			s.volley = nil
+			local currentRoot = root(p)
+			if not currentRoot or p.Character ~= character or s.equipped ~= tier then
+				sync(p)
+				return
 			end
+			-- Atomically detach the batch before launching: no remote can reuse it.
+			local batch = s.held
+			s.held = {}
+			s.lastLaunch = os.clock()
+			for _, metal in batch do
+				launchMetal(p, s, currentRoot, metal, aim, true)
+			end
+			sync(p, "MAGNETIC VOLLEY • " .. #batch .. " pieces released")
 		end)
-		sync(p)
 	end
 end)
 RunService.Heartbeat:Connect(function(dt)

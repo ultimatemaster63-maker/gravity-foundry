@@ -13,6 +13,7 @@ local player = Players.LocalPlayer
 local shared = game.ReplicatedStorage:WaitForChild("GravityFoundryShared")
 local remote = shared:WaitForChild("V2Action") :: RemoteEvent
 local Gear = require(shared.Gear)
+local Profiles = require(shared.MagneticProfiles)
 local Targeting = require(shared.Targeting)
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn, gui.DisplayOrder = "BreakerQuayHUD", false, 5
@@ -462,6 +463,50 @@ local function aim(): Vector3
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * 90, params)
 	return if hit then hit.Position else ray.Origin + ray.Direction * 90
 end
+local function volley()
+	if not open and state and Profiles.get(state.equipped).volley then
+		held = false
+		remote:FireServer("volley", aim())
+	end
+end
+local volleyButton = UI.button(
+	"MagneticVolley",
+	gui,
+	UDim2.fromOffset(224, 44),
+	UDim2.new(0, 24, 1, -132),
+	"Q / MAGNETIC VOLLEY",
+	volley
+)
+volleyButton.Visible = false
+local volleyFill = UI.rule(volleyButton, UDim2.new(0, 0, 1, -3), UDim2.fromScale(1, 0), UI.jade)
+volleyFill.Size = UDim2.new(1, 0, 0, 3)
+CAS:BindAction("V2Volley", function(_, input)
+	if input == Enum.UserInputState.Begin then
+		volley()
+	end
+	return if state and Profiles.get(state.equipped).volley
+		then Enum.ContextActionResult.Sink
+		else Enum.ContextActionResult.Pass
+end, false, Enum.KeyCode.Q, Enum.KeyCode.ButtonX)
+RunService.RenderStepped:Connect(function()
+	local ability = state and Profiles.get(state.equipped).volley
+	local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	volleyButton.Visible = ability ~= nil and not open and h ~= nil and h.Health > 0
+	if not ability then
+		return
+	end
+	local remaining = math.max(0, (state.volleyReadyAt or 0) - workspace:GetServerTimeNow())
+	local key = if UIS:GetLastInputType() == Enum.UserInputType.Gamepad1
+		then "X"
+		else if UIS.TouchEnabled then "TAP" else "Q"
+	volleyButton.Text = if state.volleyCharging
+		then "MAGNETIC VOLLEY / CHARGING"
+		elseif remaining > 0 then string.format("VOLLEY / %.1fs", remaining)
+		elseif state.stored == 0 then key .. " / VOLLEY • LOAD METAL"
+		else key .. " / VOLLEY • " .. state.stored .. " PIECES"
+	volleyButton.TextColor3 = if remaining > 0 or state.stored == 0 then UI.muted else UI.jade
+	volleyFill.Size = UDim2.new(1 - remaining / ability.cooldown, 0, 0, 3)
+end)
 local sourceCache: { BasePart } = {}
 local sourceHints: { [BasePart]: Highlight } = {}
 local stockLabels: { [BasePart]: TextLabel } = {}
