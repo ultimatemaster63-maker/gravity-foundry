@@ -58,7 +58,9 @@ try {
             $null = $client.AppendChild($runner)
         }
     }
-    $scene.Save([IO.Path]::GetFullPath($Output))
-    if (!$StudioAcceptance -and !$ContractAcceptance) { & "$PSScriptRoot/verify-v2-build.ps1" -Place $Output }
+    $candidate = $Output + ".pending.rbxlx"
+    $scene.Save([IO.Path]::GetFullPath($candidate))
+    if (!$StudioAcceptance -and !$ContractAcceptance) { & "$PSScriptRoot/verify-v2-build.ps1" -Place $candidate }
+    Move-Item -LiteralPath $candidate -Destination $Output -Force
     Write-Output "Built visual V2 place: $Output"
 } finally { Pop-Location }

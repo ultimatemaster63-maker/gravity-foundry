@@ -42281,11 +42281,11 @@ YzdmMWM0NDRl</BinaryString>
         <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
         <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003e7</UniqueId>
       </Properties>
-      <Item class="Folder" referent="RBXa8be9dc0b019406286b258851cb168fb">
+      <Item class="Folder" referent="RBX9eebba9975194036ad137990ee330220">
         <Properties>
           <string name="Name">GravityFoundryV2Client</string>
         </Properties>
-        <Item class="LocalScript" referent="RBX044e6d191fc2442dbce832d7cd073438">
+        <Item class="LocalScript" referent="RBX9d7d16382ba74efe8e7e654671a47cc2">
           <Properties>
             <string name="Name">CombatCamera</string>
             <string name="Source"><![CDATA[--!strict
@@ -42366,7 +42366,7 @@ RunService:BindToRenderStep(
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBXa51bba08d68c44589b5b46bf331a2aea">
+        <Item class="ModuleScript" referent="RBX7b7408c5ff1f4fdcacb879ceef0a8c7b">
           <Properties>
             <string name="Name">Instrument</string>
             <string name="Source"><![CDATA[--!strict
@@ -42453,7 +42453,7 @@ return UI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBXfe6db682b6f441cba4d0c97f7d2b0184">
+        <Item class="ModuleScript" referent="RBX1ff53c996a4647258e790e2e79095836">
           <Properties>
             <string name="Name">MagneticFX</string>
             <string name="Source"><![CDATA[--!strict
@@ -43113,7 +43113,7 @@ return FX
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX22a46f01905e45ba95a77c0794cafabb">
+        <Item class="LocalScript" referent="RBX3b4cc59f889b454c8ca80463242238aa">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[--!strict
@@ -43724,7 +43724,11 @@ local function sourceTarget(): BasePart?
 						and not p:GetAttribute("CurrencyOnly")
 					then UI.amber
 					else UI.jade
-				if p:GetAttribute("CombatSupply") or p:GetAttribute("MetalClass") == "Heavy" then
+				if
+					p:GetAttribute("CombatSupply")
+					or p:GetAttribute("MetalClass") == "Heavy"
+					or p:GetAttribute("CurrencyOnly")
+				then
 					local label = stockLabels[p]
 					if not label then
 						local board = Instance.new("BillboardGui")
@@ -43745,19 +43749,19 @@ local function sourceTarget(): BasePart?
 						stockLabels[p] = label
 					end
 					local cooling = state.depleted[p:GetAttribute("NodeKey")]
-					label.Text = (
-						if p:GetAttribute("CombatSupply")
+					local stockBoard = label.Parent :: BillboardGui
+					stockBoard.Enabled = not p:GetAttribute("Depleted")
+					label.Text = if p:GetAttribute("CurrencyOnly")
+						then "FERRITE / CURRENCY ONLY\nNO AMMUNITION"
+						else (if p:GetAttribute("CombatSupply")
 							then "SCRAP RECYCLER\n"
-							else "SPARE FLYWHEEL STOCK\n"
-					)
-						.. (
-							if cooling
-								then "REFILLING • " .. math.ceil(cooling) .. "s"
-								else (if p:GetAttribute("CombatSupply")
-									then "READY • AMMUNITION ONLY"
-									elseif state.equipped == 2 then "READY • HEAVY METAL"
-									else "REQUIRES INDUCTION")
-						)
+							elseif p:GetAttribute("OneShotSource") then "HEAVY MACHINERY\n"
+							else "SPARE FLYWHEEL STOCK\n") .. (if cooling
+							then "REFILLING • " .. math.ceil(cooling) .. "s"
+							else (if p:GetAttribute("CombatSupply")
+								then "READY • AMMUNITION ONLY"
+								elseif state.equipped == 2 then "READY • HEAVY METAL"
+								else "REQUIRES INDUCTION"))
 					label.TextColor3 = if cooling then UI.amber else UI.jade
 				end
 			end
@@ -44209,7 +44213,7 @@ remote:FireServer("state")
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX6289f0853bfc4e8680348e31c0d9f259">
+        <Item class="ModuleScript" referent="RBX271e6383608f411f899a1628930c0900">
           <Properties>
             <string name="Name">Objectives</string>
             <string name="Source"><![CDATA[--!strict
@@ -44320,7 +44324,7 @@ return Objectives
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX475b0e077ee64d2fab06dcf7a2c3d57b">
+        <Item class="LocalScript" referent="RBX0eba696be3df4f35bd65d987058a7ac3">
           <Properties>
             <string name="Name">Presentation</string>
             <string name="Source"><![CDATA[--!strict
@@ -44838,11 +44842,11 @@ end)
       <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
       <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003c0</UniqueId>
     </Properties>
-    <Item class="Folder" referent="RBX8778753d93b84b118b06401e04c9fde3">
+    <Item class="Folder" referent="RBX34d83244ddc94a298714529a3eec55ec">
       <Properties>
         <string name="Name">GravityFoundryShared</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBX2725ce17132746828f601b00db16a0ee">
+      <Item class="ModuleScript" referent="RBX876ff1ec511e454db8f8dff4060341fa">
         <Properties>
           <string name="Name">Gear</string>
           <string name="Source"><![CDATA[--!strict
@@ -45096,7 +45100,7 @@ return Gear
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX930b026c20be4c209dfdafe2db3b415c">
+      <Item class="ModuleScript" referent="RBX997535dd34804e95a98fa8c84f358e72">
         <Properties>
           <string name="Name">MagneticProfiles</string>
           <string name="Source"><![CDATA[--!strict
@@ -45140,7 +45144,7 @@ return Profiles
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXf447d658385040539ce0a6940babb658">
+      <Item class="ModuleScript" referent="RBXd3ce62ea50134f7cb646abfd3a94fde6">
         <Properties>
           <string name="Name">Motion</string>
           <string name="Source"><![CDATA[--!strict
@@ -45274,7 +45278,7 @@ return Motion
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX641e96704c5540f4b56f6558150f4456">
+      <Item class="ModuleScript" referent="RBX6e57d1ecf82d481db92bad1a3e72a341">
         <Properties>
           <string name="Name">Targeting</string>
           <string name="Source"><![CDATA[--!strict
@@ -50095,11 +50099,11 @@ ZXNoIHRyYW5zZm9ybXM=]]></BinaryString>
       <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
       <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003c1</UniqueId>
     </Properties>
-    <Item class="Folder" referent="RBX68d473f5180b4e1ba0a2184c7ef73b0b">
+    <Item class="Folder" referent="RBX06092a3f797c4ed38b621ce7b857d1ad">
       <Properties>
         <string name="Name">GravityFoundryV2Server</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBX79d5267b0ff74126823a1421e8b890a3">
+      <Item class="ModuleScript" referent="RBX48469e4403704f4fa8d6bead07256ef2">
         <Properties>
           <string name="Name">Combat</string>
           <string name="Source"><![CDATA[--!strict
@@ -50114,7 +50118,7 @@ return Combat
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXe9b8d3bec40a433ebe7ea12a00098aa9">
+      <Item class="ModuleScript" referent="RBX7d789cfa3af34be4a166212d0db719a9">
         <Properties>
           <string name="Name">Contract</string>
           <string name="Source"><![CDATA[--!strict
@@ -51128,7 +51132,7 @@ return Contract
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX61be8a7c98e1428da1e2c5110798cdfe">
+      <Item class="ModuleScript" referent="RBX60e32e9fc0ba4b3c83cb4c7a78f7d444">
         <Properties>
           <string name="Name">Dressing</string>
           <string name="Source"><![CDATA[--!strict
@@ -51576,7 +51580,7 @@ return Dressing
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX8d2f6a03268344539d436b96de1fc5c1">
+      <Item class="ModuleScript" referent="RBX170b7f975f9e469fae6d7b5d9f33ffc0">
         <Properties>
           <string name="Name">Economy</string>
           <string name="Source"><![CDATA[--!strict
@@ -51630,7 +51634,7 @@ return Economy
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Script" referent="RBX23caef3353f649f5ac4f4e09244fe291">
+      <Item class="Script" referent="RBX597ebeec927a4ed99e177a61ec2a2042">
         <Properties>
           <string name="Name">Main</string>
           <token name="RunContext">0</token>
@@ -52873,7 +52877,7 @@ end)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXfcc0eb5e357a4b829e10844d49b5fceb">
+      <Item class="ModuleScript" referent="RBXcfc8b45299bb4225aadb92868b2a1c1e">
         <Properties>
           <string name="Name">Processing</string>
           <string name="Source"><![CDATA[--!strict
@@ -52991,7 +52995,7 @@ return Processing
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXf4817d9a178442daadeab0743ac9bc17">
+      <Item class="ModuleScript" referent="RBXb1c7110e44fd467cbc6d1dc433bd6ed4">
         <Properties>
           <string name="Name">Scavenger</string>
           <string name="Source"><![CDATA[--!strict
@@ -53127,7 +53131,7 @@ return Scavenger
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX3adb9da2909141779de930b984b4605b">
+      <Item class="ModuleScript" referent="RBX39c5185467c54b58bc86b06915c8b182">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict

@@ -1,249 +1,251 @@
 --!strict
--- Opt-in Studio fixture. Uses the shipped remotes; never grants equipment or currency.
+-- Opt-in Studio acceptance. Uses the actual action remotes and nearby prompts.
 if not game:GetService("RunService"):IsStudio() then
 	return
 end
 local player = game.Players.LocalPlayer
-local remote =
-	game.ReplicatedStorage:WaitForChild("GravityFoundryShared"):WaitForChild("V2Action") :: RemoteEvent
+local remote = game.ReplicatedStorage.GravityFoundryShared.V2Action
 local world = workspace:WaitForChild("GravityFoundryV2Runtime")
 local latest: any = nil
 local count = 0
+local evade = false
+local dodge = game:GetService("RunService").Heartbeat:Connect(function()
+	if not evade then
+		return
+	end
+	local c = player.Character
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	local h = c and c:FindFirstChildOfClass("Humanoid")
+	if not r or not h then
+		return
+	end
+	for _, warning in world:GetChildren() do
+		if warning:IsA("BasePart") and warning.Name == "Committed machine attack" then
+			local d = r.Position - warning.Position
+			if
+				math.abs(d.X) < warning.Size.X / 2 + 1
+				and math.abs(d.Z) < warning.Size.Z / 2 + 1
+			then
+				h:MoveTo(r.Position + Vector3.new(if d.X >= 0 then 10 else -10, 0, 0))
+			end
+		end
+	end
+end)
 remote.OnClientEvent:Connect(function(s)
 	latest = s
 end)
 local function check(ok: boolean, message: string)
-	assert(ok, "CONTRACT FAIL: " .. message)
+	assert(ok, "REBUILD FAIL: " .. message)
 	count += 1
-	print("CONTRACT PASS", count, message)
+	print("REBUILD PASS", count, message)
 end
 local function request(action: string, value: any?)
 	remote:FireServer(action, value)
-	task.wait(1.05)
+	task.wait(0.95)
 end
-local function move(pos: Vector3, look: Vector3?)
-	local c = player.Character or player.CharacterAdded:Wait()
-	c:PivotTo(CFrame.new(pos))
-	task.wait(0.7)
-	if look then
-		workspace.CurrentCamera.CFrame =
-			CFrame.lookAt(workspace.CurrentCamera.CFrame.Position, look)
-		task.wait(0.2)
+local function move(pos: Vector3)
+	player.Character:PivotTo(CFrame.new(pos))
+	task.wait(0.35)
+end
+local function source(key: string): BasePart
+	for _, p in world:GetChildren() do
+		if p:IsA("BasePart") and p:GetAttribute("NodeKey") == key then
+			return p
+		end
 	end
+	error("Missing source " .. key)
 end
-local function pull(name: string)
-	local source = world:FindFirstChild(name) :: BasePart
-	request("pull", { node = source:GetAttribute("NodeKey") })
+local function pull(key: string)
+	request("pull", { node = key })
 end
-local function waitFor(test: () -> boolean, seconds: number, message: string)
-	local untilTime = os.clock() + seconds
-	repeat
-		task.wait(0.2)
-	until test() or os.clock() > untilTime
-	check(test(), message)
+local function shoot(pos: Vector3)
+	request("launch", pos)
 end
-local function manual(phase: string, test: () -> boolean)
-	player:SetAttribute("ContractTestPhase", phase)
-	print("CONTRACT MANUAL", phase)
-	waitFor(test, 180, phase)
+local function trigger(partName: string)
+	local part = world:FindFirstChild(partName) :: BasePart
+	move(part.Position + Vector3.new(0, 2, 5))
+	local prompt = part:FindFirstChildOfClass("ProximityPrompt")
+	assert(prompt and prompt.Enabled, "Prompt disabled: " .. partName)
+	prompt:InputHoldBegin()
+	task.wait(0.15)
+	prompt:InputHoldEnd()
+	task.wait(0.8)
+	request("state")
 end
-local function fireAt(name: string)
-	local e = world:FindFirstChild(name) :: Model
-	request("launch", e.PrimaryPart.Position)
+local function reload(key: string, pos: Vector3)
+	move(pos)
+	while latest.depleted[key] do
+		task.wait(0.25)
+	end
+	pull(key)
+	check(latest.stored > 0, "physical ammunition loaded: " .. key)
+end
+local function damageEnemy(
+	name: string,
+	key: string,
+	supplyPos: Vector3,
+	firingPos: Vector3,
+	limit: number
+)
+	local enemy = world:FindFirstChild(name) :: Model
+	for _ = 1, limit do
+		if enemy:GetAttribute("Health") <= 0 then
+			break
+		end
+		if latest.stored == 0 then
+			reload(key, supplyPos)
+		end
+		move(firingPos)
+		shoot(enemy.PrimaryPart.Position)
+	end
+	check(enemy:GetAttribute("Health") == 0, "defeated " .. name .. " with earned equipment")
 end
 local ok, err = pcall(function()
-	repeat
-		task.wait(0.5)
-		remote:FireServer("state")
-	until latest
-	move(Vector3.new(0, 4, 10))
-	pull("Exposed drive coupling")
-	pull("Metal deposit 2")
-	check(latest.stored == 2 and latest.salvage == 10, "fresh extraction credits and two slots")
-	move(Vector3.new(12, 4, 4))
-	pull("Ferrite seam 1")
-	pull("Ferrite seam 2")
-	pull("Ferrite seam 3")
-	check(
-		latest.ferrite == 6 and latest.stored == 2,
-		"upgrade resources collect with full combat storage"
-	)
-	pull("Ferrite seam 3")
-	check(latest.ferrite == 6, "duplicate Ferrite credit rejected")
-	move(Vector3.new(7, 4, -8))
-	pull("Recycling scrap outlet")
-	check(
-		latest.stored == 2 and not latest.depleted["ammo:recycler"],
-		"full ammunition storage preserves recycler stock"
-	)
-	request("launch", Vector3.new(0, 4, -22.4))
-	check(latest.hits == 1 and latest.salvage == 20, "practice launch confirmed")
-	move(Vector3.new(15, 4, -19))
-	fireAt("Inspection Sentry")
-	move(Vector3.new(7, 4, -16))
-	pull("Recycling scrap outlet")
-	fireAt("Inspection Sentry")
-	move(Vector3.new(7, 4, -12))
-	pull("Recycling scrap outlet")
-	move(Vector3.new(15, 4, -19))
-	fireAt("Inspection Sentry")
-	check(
-		latest.kills == 1 and latest.processingReleased,
-		"introductory Sentry defeat releases route"
-	)
-	move(Vector3.new(5, 4, -51), Vector3.new(5, 1, -52))
-	manual("OPEN_GATE", function()
-		return latest.contractStage == 1
-	end)
-	for wave = 1, 3 do
-		move(Vector3.new(3, 4, -65))
-		local shield = world:FindFirstChild("Carrier shield plate") :: BasePart
-		waitFor(function()
-			return not shield:GetAttribute("ExtractionLocked")
-		end, 12, "carrier exposes mount")
-		pull("Carrier shield plate")
-		check(shield:GetAttribute("Depleted") == true, "Rusthand removes shield in wave " .. wave)
-		local countBefore = latest.stored
-		pull("Carrier shield plate")
-		check(latest.stored == countBefore, "component cannot duplicate")
-		for shot = 1, 6 do
-			if (world["Loading Sentry"] :: Model):GetAttribute("Health") == 0 then
-				break
-			end
-			if latest.stored == 0 then
-				move(Vector3.new(-17, 4, -62))
-				pull("Lane scrap outlet A")
-			end
-			move(Vector3.new(-14, 4, -78))
-			fireAt("Loading Sentry")
-		end
+	request("state")
+	check(latest.equipped == 1 and not latest.owned, "starts as Rusthand")
+	-- All three starting metal objects, traced through accepted capture and proxy.
+	for i = 1, 3 do
+		local key = "scrap:" .. i
+		local src = source(key)
+		move(src.Position + Vector3.new(0, 3, 6))
+		local before = latest.stored
+		pull(key)
+		check(latest.stored == before + 1, key .. " server accepted and stored")
+		local proxy = workspace.MagneticPresentation:FindFirstChild("Suspended " .. src.Name)
 		check(
-			(world["Loading Sentry"] :: Model):GetAttribute("Health") == 0,
-			"gunner defeated with Rusthand"
+			proxy ~= nil and proxy.Transparency == 0 and proxy.LocalTransparencyModifier == 0,
+			key .. " visible suspension"
 		)
-		for shot = 1, 8 do
-			if (world["Shield Carrier"] :: Model):GetAttribute("Health") == 0 then
-				break
-			end
-			move(Vector3.new(-17, 4, -62))
-			pull("Lane scrap outlet A")
-			move(Vector3.new(3, 4, -62))
-			fireAt("Shield Carrier")
-		end
+		shoot(Vector3.new(0, 4, -23))
+		task.wait(0.3)
 		check(
-			(world["Shield Carrier"] :: Model):GetAttribute("Health") == 0,
-			"carrier defeated with Rusthand"
+			latest.stored == before and proxy.Parent == nil,
+			key .. " launched and temporary field cleaned"
 		)
-		if wave < 3 then
-			check(not latest.inductionKit and latest.contractStage == 1, "kit waits for final wave")
-			move(Vector3.new(0, 4, -61))
-			task.wait(5.5)
-		end
 	end
+	for i = 1, 3 do
+		local key = "ferrite:" .. i
+		move(source(key).Position + Vector3.new(0, 3, 6))
+		local before, currency = latest.stored, latest.ferrite
+		pull(key)
+		check(
+			latest.stored == before and latest.ferrite == currency + 2,
+			key .. " explicitly currency, no lost ammunition"
+		)
+	end
+	check(latest.learnedExtraction and latest.learnedLaunch, "tutorial retains completed actions")
+	damageEnemy(
+		"Inspection Sentry",
+		"ammo:recycler",
+		Vector3.new(7, 4, -12),
+		Vector3.new(15, 4, -21),
+		4
+	)
+	check(latest.processingReleased, "Rusthand releases inspection shutter")
+	trigger("Processing lift console")
+	check(
+		latest.contractStage == 1 and not latest.feedRestored,
+		"loading mission begins at feed jam"
+	)
+	reload("mission:feed", Vector3.new(-15, 4, -58))
+	check(
+		latest.feedRestored and source("mission:feed"):GetAttribute("Depleted"),
+		"coupling removed and supply restored"
+	)
+	-- Allow a real attack to land: damage must be possible with a readable warning.
+	move(Vector3.new(0, 4, -64))
+	local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+	local hp = humanoid.Health
+	task.wait(4)
+	check(humanoid.Health < hp, "security attacks pressure and damage a stationary player")
+	evade = true
+	-- Rusthand shield extraction is only valid in a recovery window.
+	move(Vector3.new(0, 4, -65))
+	local shield = source("component:shield")
+	for _ = 1, 80 do
+		if not shield:GetAttribute("ExtractionLocked") then
+			break
+		end
+		task.wait(0.1)
+	end
+	if latest.stored >= latest.capacity then
+		shoot(world["Shield Carrier"].PrimaryPart.Position)
+	end
+	pull("component:shield")
+	check(
+		shield:GetAttribute("Depleted") == true,
+		"Rusthand removes carrier defence for ammunition"
+	)
+	damageEnemy(
+		"Shield Carrier",
+		"ammo:lane:a",
+		Vector3.new(-17, 4, -62),
+		Vector3.new(0, 4, -65),
+		7
+	)
+	damageEnemy(
+		"Loading Sentry",
+		"ammo:lane:a",
+		Vector3.new(-17, 4, -62),
+		Vector3.new(-12, 4, -79),
+		5
+	)
+	check(
+		latest.securityCleared and not latest.inductionKit,
+		"single authored pair unlocks physical kit recovery"
+	)
+	trigger("Induction kit locker")
 	check(
 		latest.contractStage == 2 and latest.inductionKit and latest.salvage >= latest.inductionCost,
-		"earned contract covers recipe"
+		"mission pays fitting cost without farming"
 	)
-	move(Vector3.new(0, 4, -110))
-	check(player.Character:GetPivot().Position.Z > -103, "next room locked before Induction")
-
 	move(Vector3.new(-18, 4, -96))
 	request("forge")
 	request("buy")
 	request("close")
-	check(latest.owned and latest.equipped == 2, "lane Forge purchases and fits Induction")
-	check(latest.routeOpen, "forged Induction releases physical security gate")
-	move(Vector3.new(17, 4, -110))
-	pull("Chamber heavy flywheel")
-	check(latest.nextMetal == "HEAVY", "Induction extracts heavy stock")
-	move(Vector3.new(0, 4, -125))
-	fireAt("Separator Warden")
+	check(latest.owned and latest.equipped == 2, "Forge grants earned Induction")
+	move(Vector3.new(0, 4, -96))
+	pull("mission:baffle")
 	check(
-		(world["Separator Warden"] :: Model):GetAttribute("MotionState") == "staggered",
-		"heavy hit interrupts Warden"
+		latest.baffleRemoved and latest.heavyStored >= 1,
+		"Induction removes physical baffle and stores heavy metal"
 	)
-	move(Vector3.new(-6, 4, -132), Vector3.new(-6, 6, -146))
-	pull("Warden sweep regulator")
-	check(
-		(world["Warden sweep regulator"] :: BasePart):GetAttribute("Depleted") == true,
-		"functional Warden regulator removed"
-	)
-	move(Vector3.new(0, 4, -130))
-	fireAt("Separator Warden")
-	local hp = (world["Separator Warden"] :: Model):GetAttribute("Health")
-	check(hp == 288, "heavy regulator reused for confirmed 72 damage")
-	move(Vector3.new(17, 4, -110))
-	pull("Chamber heavy flywheel")
-	move(Vector3.new(-18, 4, -108))
-	pull("Chamber scrap outlet A")
-	task.wait(2)
-	move(Vector3.new(17, 4, -110))
-	pull("Chamber heavy flywheel")
-	move(Vector3.new(18, 4, -125))
-	pull("Chamber scrap outlet B")
-	move(Vector3.new(0, 4, -96), Vector3.new(0, 4, -130))
-	check(latest.stored == 4, "four mixed pieces available for visual review")
-	manual("STORAGE_REVIEW", function()
-		return player:GetAttribute("StorageReviewed") == true
-	end)
-	request("volley", Vector3.new(0, 6, -80))
-	check(
-		latest.stored == 0 and latest.volleyReadyAt > workspace:GetServerTimeNow(),
-		"Volley atomically consumes ammo and starts cooldown"
-	)
-	check(
-		player.PlayerGui.BreakerQuayHUD.MagneticVolley.Visible,
-		"right-side Volley indicator visible"
-	)
-	-- Death recovery retains equipment/rewards and resets the unfinished machine.
-	local balance = latest.salvage
-	local humanoid = player.Character:FindFirstChildOfClass("Humanoid") :: Humanoid
-	humanoid.Health = 0
-	player.CharacterAdded:Wait()
-	task.wait(2)
+	while latest.stored < 3 do
+		reload("ammo:chamber:a", Vector3.new(-18, 4, -108))
+	end
+	move(Vector3.new(0, 4, -109))
+	request("volley", Vector3.new(0, 3.2, -120))
+	task.wait(1)
 	request("state")
 	check(
-		latest.owned and latest.salvage == balance and latest.stored == 0,
-		"death retains progression and clears held metal"
+		latest.stored == 0 and latest.relaysCleared,
+		"Volley disables interlock group with three real projectiles"
 	)
-	check(player.Character:GetPivot().Position.Z < -90, "respawn uses lane checkpoint")
-	task.wait(8)
+	damageEnemy(
+		"Separator Warden",
+		"ammo:chamber:heavy",
+		Vector3.new(17, 4, -110),
+		Vector3.new(0, 4, -129),
+		12
+	)
+	check(latest.contractStage == 3, "Warden disabled")
+	trigger("Separator restart terminal")
+	check(latest.contractStage == 4, "facility restarted")
+	local balance = latest.salvage
+	trigger("Separator restart terminal")
 	check(
-		(world["Separator Warden"] :: Model):GetAttribute("Health") == 432,
-		"abandoned boss encounter resets"
+		latest.contractStage == 1
+			and latest.owned
+			and latest.salvage == balance
+			and not latest.feedRestored
+			and not latest.baffleRemoved,
+		"replay resets machinery and retains earned equipment"
 	)
-	for _ = 1, 6 do
-		move(Vector3.new(17, 4, -110))
-		pull("Chamber heavy flywheel")
-		move(Vector3.new(0, 4, -125))
-		fireAt("Separator Warden")
-		task.wait(1.4)
-	end
-	check(
-		latest.contractStage == 3,
-		"major encounter can be defeated with recoverable heavy supply"
-	)
-	move(Vector3.new(0, 4, -132), Vector3.new(0, 2, -136))
-	local preReward = latest.salvage
-	manual("RESTART_SEPARATOR", function()
-		return latest.contractStage == 4
-	end)
-	check(latest.salvage == preReward + 90, "restart grants exactly one completion reward")
-	manual("REPLAY_CONTRACT", function()
-		return latest.contractStage == 1
-	end)
-	check(
-		latest.owned and latest.salvage == preReward + 90 and latest.contractCycle == 2,
-		"replay retains gear and economy"
-	)
-	check(
-		(world["Carrier shield plate"] :: BasePart):GetAttribute("Depleted") == false,
-		"replay restores authored components"
-	)
-	player:SetAttribute("ContractTestPhase", "PASSED")
-	print("CONTRACT ACCEPTANCE COMPLETE", count)
+	player:SetAttribute("RebuildAcceptance", "PASSED")
+	print("REBUILD ACCEPTANCE COMPLETE", count)
 end)
 if not ok then
-	player:SetAttribute("ContractTestPhase", "FAILED")
+	player:SetAttribute("RebuildAcceptance", "FAILED")
 	warn(err)
 end
+dodge:Disconnect()

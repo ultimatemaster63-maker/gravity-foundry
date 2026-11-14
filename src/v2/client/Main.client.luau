@@ -606,7 +606,11 @@ local function sourceTarget(): BasePart?
 						and not p:GetAttribute("CurrencyOnly")
 					then UI.amber
 					else UI.jade
-				if p:GetAttribute("CombatSupply") or p:GetAttribute("MetalClass") == "Heavy" then
+				if
+					p:GetAttribute("CombatSupply")
+					or p:GetAttribute("MetalClass") == "Heavy"
+					or p:GetAttribute("CurrencyOnly")
+				then
 					local label = stockLabels[p]
 					if not label then
 						local board = Instance.new("BillboardGui")
@@ -627,19 +631,19 @@ local function sourceTarget(): BasePart?
 						stockLabels[p] = label
 					end
 					local cooling = state.depleted[p:GetAttribute("NodeKey")]
-					label.Text = (
-						if p:GetAttribute("CombatSupply")
+					local stockBoard = label.Parent :: BillboardGui
+					stockBoard.Enabled = not p:GetAttribute("Depleted")
+					label.Text = if p:GetAttribute("CurrencyOnly")
+						then "FERRITE / CURRENCY ONLY\nNO AMMUNITION"
+						else (if p:GetAttribute("CombatSupply")
 							then "SCRAP RECYCLER\n"
-							else "SPARE FLYWHEEL STOCK\n"
-					)
-						.. (
-							if cooling
-								then "REFILLING • " .. math.ceil(cooling) .. "s"
-								else (if p:GetAttribute("CombatSupply")
-									then "READY • AMMUNITION ONLY"
-									elseif state.equipped == 2 then "READY • HEAVY METAL"
-									else "REQUIRES INDUCTION")
-						)
+							elseif p:GetAttribute("OneShotSource") then "HEAVY MACHINERY\n"
+							else "SPARE FLYWHEEL STOCK\n") .. (if cooling
+							then "REFILLING • " .. math.ceil(cooling) .. "s"
+							else (if p:GetAttribute("CombatSupply")
+								then "READY • AMMUNITION ONLY"
+								elseif state.equipped == 2 then "READY • HEAVY METAL"
+								else "REQUIRES INDUCTION"))
 					label.TextColor3 = if cooling then UI.amber else UI.jade
 				end
 			end
