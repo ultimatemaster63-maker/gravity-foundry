@@ -23,7 +23,7 @@ function Objectives.describe(
 		if not s.owned then
 			return 7,
 				"FIT YOUR INDUCTION KIT",
-				"Lane reward covers the upgrade. Use the maintenance Forge here.",
+				"Kit secured. Forge Induction for 180 Salvage at the nearby bench to unlock the gate.",
 				"Lane maintenance Forge"
 		end
 		if s.equipped ~= 2 then
@@ -39,14 +39,14 @@ function Objectives.describe(
 	end
 	if stage == 1 then
 		return 6,
-			"CLEAR THE LOADING LANE",
-			"Flank the carrier or pull its shield after an attack. Clear both machines for an Induction kit.",
+			"CLEAR SECURITY / WAVE " .. (s.contractWave or 1) .. " OF 3",
+			"Clear both machines. Pull the carrier shield during recovery. Final wave rewards the Induction kit.",
 			"Shield Carrier hull"
 	end
 	if s.processingReleased then
 		return 5,
 			"OPEN THE LOADING ROUTE",
-			"Security released. Press F at the processing console.",
+			"Security released. Press F at the bulkhead console ahead to start the loading contract.",
 			"Processing lift console"
 	end
 	if s.hits > 0 then

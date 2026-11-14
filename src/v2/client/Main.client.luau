@@ -294,7 +294,7 @@ local recipe = UI.text(
 	forge,
 	UDim2.fromOffset(286, 44),
 	UDim2.fromOffset(526, 338),
-	"50 Salvage  +  6 Ferrite",
+	"180 Salvage  +  Contract kit",
 	18,
 	true
 )
@@ -340,7 +340,9 @@ local function refresh()
 			if state.equipped == 2
 				then "EQUIPPED"
 				elseif state.owned then "OWNED"
-				elseif state.salvage >= 50 and state.ferrite >= 6 then "READY TO FORGE"
+				elseif
+					state.salvage >= state.inductionCost and state.inductionKit
+				then "READY TO FORGE"
 				else "LOCKED / RECIPE"
 		)
 	rustButton.BackgroundColor3 = if selected == 1 then Color3.fromRGB(52, 76, 72) else UI.surface
@@ -349,26 +351,32 @@ local function refresh()
 		else UI.surface
 	recipe.Text = if selected == 1 or state.owned
 		then "OWNED  /  FREE TO EQUIP"
-		else "50 Salvage  +  6 Ferrite"
+		else "180 Salvage  +  Contract kit"
 	requirements.Text = if selected == 1 or state.owned
 		then "Change frames freely at this bench."
-		else "Scrap + target hits / red Ferrite seams"
+		else if state.inductionKit
+			then "CONTRACT KIT SECURED / Forge to unlock heavy extraction + R Volley"
+			else "Clear all 3 loading-lane security waves for the Induction kit"
 	if pending then
 		action.Text = "FITTING…"
 	elseif state.equipped == selected then
 		action.Text = "EQUIPPED"
 	elseif selected == 1 or state.owned then
 		action.Text = "EQUIP " .. title.Text
-	elseif state.salvage < 50 then
-		action.Text = "NEED " .. (50 - state.salvage) .. " SALVAGE"
-	elseif state.ferrite < 6 then
-		action.Text = "NEED " .. (6 - state.ferrite) .. " FERRITE"
+	elseif state.salvage < state.inductionCost then
+		action.Text = "NEED " .. (state.inductionCost - state.salvage) .. " SALVAGE"
+	elseif not state.inductionKit then
+		action.Text = "CLEAR LOADING CONTRACT FOR KIT"
 	else
 		action.Text = "FORGE INDUCTION"
 	end
 	local ready = not pending
 		and state.equipped ~= selected
-		and (selected == 1 or state.owned or (state.salvage >= 50 and state.ferrite >= 6))
+		and (
+			selected == 1
+			or state.owned
+			or (state.salvage >= state.inductionCost and state.inductionKit)
+		)
 	action.BackgroundColor3 = if ready then UI.jade else UI.surface
 	action.TextColor3 = if ready then UI.ink else UI.muted
 	balance.Text = string.format(
@@ -409,7 +417,11 @@ action = UI.button(
 		if not state or pending or state.equipped == selected then
 			return
 		end
-		if selected == 2 and not state.owned and (state.salvage < 50 or state.ferrite < 6) then
+		if
+			selected == 2
+			and not state.owned
+			and (state.salvage < state.inductionCost or not state.inductionKit)
+		then
 			return
 		end
 		pending = true

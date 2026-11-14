@@ -16,6 +16,9 @@ function Contract.build(
 ): any
 	local self: any = {
 		stage = 0,
+		wave = 1,
+		nextWaveAt = 0,
+		routeOpen = false,
 		cycle = 1,
 		laneCleared = false,
 		complete = false,
@@ -211,7 +214,16 @@ function Contract.build(
 	)
 	label(self.forge, "MAINTENANCE FORGE / B\nFIT INDUCTION HERE", 30)
 	local gate =
-		shape("Separator access gate", Vector3.new(57, 14, 1.2), Vector3.new(0, 6.5, -103), steel)
+		shape("Separator access gate", Vector3.new(12, 14, 1.2), Vector3.new(0, 6.5, -103), steel)
+	for _, x in { -17.25, 17.25 } do
+		shape(
+			"Separator security bulkhead",
+			Vector3.new(22.5, 14, 1.2),
+			Vector3.new(x, 6.5, -103),
+			steel
+		)
+	end
+	local gateText = label(gate, "SECURITY LOCKED\nCLEAR CONTRACT + FORGE INDUCTION", 55)
 	local function makeEnemy(name: string, pos: Vector3, hp: number, kind: string): any
 		local m = Instance.new("Model")
 		m.Name = name
@@ -256,6 +268,7 @@ function Contract.build(
 			hull = hull,
 			eye = eye,
 			base = CFrame.new(pos),
+			home = CFrame.new(pos),
 			hp = hp,
 			max = hp,
 			kind = kind,
@@ -431,6 +444,7 @@ function Contract.build(
 	end
 	local function resetEnemy(e: any)
 		e.hp, e.windup, e.recovery, e.stagger, e.nextAttack = e.max, 0, 0, 0, os.clock() + 2
+		e.base = e.home
 		e.staggerReady = 0
 		if e.warning then
 			e.warning:Destroy()
@@ -545,15 +559,17 @@ function Contract.build(
 						prompt.Enabled = true
 						terminalText.Text = "WARDEN DISABLED\nF / RESTART THE SEPARATOR"
 					elseif carrier.hp == 0 and gunner.hp == 0 then
-						self.laneCleared = true
-						checkpoint.CFrame = CFrame.new(-18, 0, -96)
-						self.stage = 2
-						TweenService:Create(
-							gate,
-							TweenInfo.new(1.3),
-							{ Position = gate.Position + Vector3.yAxis * 15 }
-						):Play()
-						rewardCrew("lane", 55, 6)
+						if self.wave < 3 then
+							rewardCrew("wave:" .. self.wave, 40, 0)
+							self.wave += 1
+							self.nextWaveAt = now + 5
+						else
+							self.laneCleared = true
+							checkpoint.CFrame = CFrame.new(-18, 0, -96)
+							self.stage = 2
+
+							rewardCrew("lane", 55, 0)
+						end
 					end
 				end
 				return true,
@@ -583,6 +599,8 @@ function Contract.build(
 				end
 			end
 			self.cycle += 1
+			self.wave, self.nextWaveAt, self.routeOpen = 1, 0, false
+			gateText.Text = "SECURITY LOCKED\nCLEAR CONTRACT + FORGE INDUCTION"
 			checkpoint.CFrame = CFrame.new(0, 0, -55)
 			self.complete = false
 			self.laneCleared = false
@@ -591,6 +609,7 @@ function Contract.build(
 				resetEnemy(e)
 			end
 			gate.Position = Vector3.new(0, 6.5, -103)
+			gate.Color = steel
 			for _, other in Players:GetPlayers() do
 				if other.Character then
 					other.Character:PivotTo(CFrame.new(0, 4, -61))
@@ -659,18 +678,37 @@ function Contract.build(
 	function self.step(now: number, dt: number)
 		-- The encounter boundary also covers routes around the dock walls.
 		-- A local physics/camera shortcut cannot activate the next room early.
-		local lockedBoundary = if not self.started
-			then -57
-			elseif not self.laneCleared then -103
-			else nil
-		if lockedBoundary then
-			for _, p in Players:GetPlayers() do
-				local r = alive(p)
-				if r and r.Position.Z < lockedBoundary then
-					p.Character:PivotTo(CFrame.new(0, 4, lockedBoundary + 4))
-					r.AssemblyLinearVelocity = Vector3.zero
-				end
+		local authorizedCrew = false
+		for _, p in Players:GetPlayers() do
+			local owns = p:GetAttribute("V2InductionOwned") == true
+			authorizedCrew = authorizedCrew or owns
+			local boundary = if not self.started
+				then -57
+				elseif not self.laneCleared or not owns then -103
+				else nil
+			local r = alive(p)
+			if boundary and r and r.Position.Z < boundary then
+				p.Character:PivotTo(CFrame.new(0, 4, boundary + 4))
+				r.AssemblyLinearVelocity = Vector3.zero
 			end
+		end
+		if self.laneCleared and authorizedCrew and not self.routeOpen then
+			self.routeOpen = true
+			gateText.Text = "ACCESS GRANTED / INDUCTION VERIFIED"
+			gate.Color = mint
+			TweenService:Create(gate, TweenInfo.new(1.3), { Position = Vector3.new(0, 21.5, -103) })
+				:Play()
+			local sound = Instance.new("Sound")
+			sound.SoundId, sound.Volume, sound.Parent =
+				"rbxasset://sounds/electronicpingshort.wav", 0.3, gate
+			sound:Play()
+			Debris:AddItem(sound, 2)
+		end
+		if self.nextWaveAt > 0 and now >= self.nextWaveAt then
+			self.nextWaveAt = 0
+			resetEnemy(carrier)
+			resetEnemy(gunner)
+			carrier.nextAttack, gunner.nextAttack = now + 2, now + 3
 		end
 		if not self.started then
 			return
@@ -703,7 +741,9 @@ function Contract.build(
 			return
 		end
 		for _, e in self.enemies do
-			local enabled = if e == boss then self.laneCleared else not self.laneCleared
+			local enabled = if e == boss
+				then self.routeOpen
+				else not self.laneCleared and self.nextWaveAt == 0
 			local target: BasePart? = nil
 			for _, p in Players:GetPlayers() do
 				local r = alive(p)
@@ -725,6 +765,7 @@ function Contract.build(
 			if e == carrier and target and e.hp > 0 and now > e.stagger and e.windup == 0 then
 				local dz = math.clamp(target.Position.Z - e.base.Position.Z, -dt * 2.2, dt * 2.2)
 				e.base = CFrame.new(3, e.base.Y, math.clamp(e.base.Z + dz, -90, -69))
+					* e.base.Rotation
 			end
 			if target and e.hp > 0 and e.windup == 0 and now > e.stagger then
 				local flat = Vector3.new(target.Position.X, e.base.Y, target.Position.Z)
@@ -835,6 +876,9 @@ function Contract.build(
 				and now >= e.stagger
 			then
 				attack(e, target.Position, now)
+				if e ~= boss then
+					e.windup += (3 - self.wave) * 0.12
+				end
 			end
 		end
 	end

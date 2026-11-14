@@ -212,7 +212,7 @@ end
 local enemyHP, enemyGeneration, respawnAt = 108, 1, 0
 local enemyHitAt, defeatedAt, aimUntil = -10, -10, 0
 local enemyAim: Vector3? = nil
-local sentryYaw, sentryFiredAt = 0, -10
+local sentryYaw, sentryFiredAt, sentryOffset = 0, -10, 0
 local staggerUntil = 0
 local participants: { [Player]: boolean } = {}
 local states: { [Player]: any } = {}
@@ -245,6 +245,7 @@ local function sync(p: Player, message: string?, reward: any?)
 	p:SetAttribute("V2Ferrite", s.ledger.ferrite)
 	p:SetAttribute("V2Stored", #s.held)
 	p:SetAttribute("V2Equipment", s.equipped)
+	p:SetAttribute("V2InductionOwned", s.ledger.induction)
 	p:SetAttribute("V2DroneUnlocked", s.droneUnlocked)
 	p:SetAttribute("V2DroneActive", s.droneActive)
 	local depleted = {}
@@ -271,6 +272,10 @@ local function sync(p: Player, message: string?, reward: any?)
 		hits = s.hits,
 		kills = s.kills,
 		owned = s.ledger.induction,
+		inductionKit = s.ledger.inductionKit,
+		inductionCost = Economy.inductionCost,
+		contractWave = if contract then contract.wave else 1,
+		routeOpen = if contract then contract.routeOpen else false,
 		equipped = s.equipped,
 		forge = s.forge,
 		nearForge = nearForge(p),
@@ -301,14 +306,20 @@ contract = require(script.Parent.Contract).build(
 		if not s then
 			return
 		end
+		if key:match(":lane$") then
+			s.ledger.inductionKit = true
+		end
 		Economy.claim(s.ledger, key .. ":salvage", "salvage", salvage)
 		if ferrite > 0 then
 			Economy.claim(s.ledger, key .. ":ferrite", "ferrite", ferrite)
 		end
 		sync(
 			p,
-			if ferrite > 0
-				then "LOADING LANE CLEARED • +55 Salvage +6 Ferrite • Induction kit secured"
+			if key:match(":lane$")
+				then "CONTRACT COMPLETE • +55 Salvage • INDUCTION KIT SECURED"
+				elseif
+					key:find(":wave:", 1, true)
+				then "SECURITY WAVE CLEARED • +40 Salvage • next crew incoming"
 				else "SEPARATOR RESTARTED • +90 Salvage • facility online"
 		)
 	end
@@ -367,6 +378,10 @@ local function join(p: Player)
 		drone = nil,
 		forge = false,
 	}
+	if contract.laneCleared then
+		s.ledger.inductionKit = true
+		Economy.claim(s.ledger, "crew:completed-lane", "salvage", Economy.inductionCost)
+	end
 	states[p] = s
 	if contract.started then
 		p.RespawnLocation = contract.checkpoint
@@ -547,13 +562,18 @@ local function launchMetal(
 			)
 		elseif hit and (hit.Instance == arena.target or hit.Instance == arena.targetCore) then
 			s.serial += 1
-			Economy.claim(s.ledger, "impact:" .. s.serial, "salvage", 10)
+			local rewarded = Economy.claim(s.ledger, "training:launch", "salvage", 10)
 			s.hits += 1
 			arena.target.Color = jade
 			task.delay(0.2, function()
 				arena.target.Color = steel
 			end)
-			sync(p, "Confirmed hit • +10 Salvage")
+			sync(
+				p,
+				if rewarded
+					then "Launch calibrated • +10 Salvage • engage the Inspection Sentry"
+					else "Practice hit • Salvage comes from security contracts"
+			)
 		elseif hit and hit.Instance:IsDescendantOf(enemy) and enemyHP > 0 then
 			participants[p] = true
 			enemyHP = math.max(0, enemyHP - damage)
@@ -706,7 +726,9 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 					p,
 					if s.ledger.induction
 						then "Induction already owned"
-						else "Induction requires 50 Salvage and 6 Ferrite"
+						else "Induction requires "
+							.. Economy.inductionCost
+							.. " Salvage and the loading-lane contract kit"
 				)
 				return
 			end
@@ -881,7 +903,9 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		sync(
 			p,
 			if d.kind == "ammo"
-				then "Combat scrap loaded • ammunition only • recycler refills in 3s"
+				then if d.part:GetAttribute("Component")
+					then d.part.Name .. " REMOVED • MACHINE INTERRUPTED • component stored"
+					else "Combat scrap loaded • ammunition only"
 				else "+" .. d.amount .. " " .. d.kind .. " • " .. (if #s.held
 						== capacity
 					then "field rail full"
@@ -1069,12 +1093,10 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 		end
 	end
-	local pos = enemyOrigin
-		+ Vector3.new(
-			if now < aimUntil then 0 else math.sin(now * 0.6) * 2.5,
-			math.sin(now * 1.8) * 0.12,
-			0
-		)
+	if now >= aimUntil then
+		sentryOffset += (math.sin(now * 0.6) * 2.5 - sentryOffset) * (1 - math.exp(-3 * dt))
+	end
+	local pos = enemyOrigin + Vector3.new(sentryOffset, math.sin(now * 1.8) * 0.12, 0)
 	local angle = math.sin(now * 0.65) * 0.15
 	local charge = 0
 	if enemyAim and now < aimUntil then

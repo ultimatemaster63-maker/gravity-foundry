@@ -83,55 +83,76 @@ local ok, err = pcall(function()
 	move(Vector3.new(7, 4, -16))
 	pull("Recycling scrap outlet")
 	fireAt("Inspection Sentry")
+	move(Vector3.new(7, 4, -12))
+	pull("Recycling scrap outlet")
+	move(Vector3.new(15, 4, -19))
+	fireAt("Inspection Sentry")
 	check(
 		latest.kills == 1 and latest.processingReleased,
 		"introductory Sentry defeat releases route"
 	)
-	move(Vector3.new(23, 4, -14), Vector3.new(23, 2, -16))
+	move(Vector3.new(5, 4, -51), Vector3.new(5, 1, -52))
 	manual("OPEN_GATE", function()
 		return latest.contractStage == 1
 	end)
-	move(Vector3.new(3, 4, -66), Vector3.new(3, 3, -76))
-	local shield = world:FindFirstChild("Carrier shield plate") :: BasePart
-	waitFor(function()
-		return not shield:GetAttribute("ExtractionLocked")
-	end, 12, "carrier exposes mount after committed attack")
-	local before = latest.stored
-	pull("Carrier shield plate")
-	check(
-		shield:GetAttribute("Depleted") == true and latest.stored == before + 1,
-		"shield extracted and stored as ammunition"
-	)
-	pull("Carrier shield plate")
-	check(latest.stored == before + 1, "shared component cannot duplicate")
-	move(Vector3.new(-12, 4, -76))
-	fireAt("Loading Sentry")
-	check(
-		(world["Loading Sentry"] :: Model):GetAttribute("Health") == 72,
-		"extracted shield reused against complementary enemy"
-	)
-	for _ = 1, 2 do
-		move(Vector3.new(-14, 4, -68))
-		pull("Lane scrap outlet A")
-		move(Vector3.new(-12, 4, -76))
-		fireAt("Loading Sentry")
-	end
-	check((world["Loading Sentry"] :: Model):GetAttribute("Health") == 0, "loading gunner defeated")
-	for _ = 1, 4 do
-		move(Vector3.new(-14, 4, -68))
-		pull("Lane scrap outlet A")
+	for wave = 1, 3 do
 		move(Vector3.new(3, 4, -65))
-		fireAt("Shield Carrier")
+		local shield = world:FindFirstChild("Carrier shield plate") :: BasePart
+		waitFor(function()
+			return not shield:GetAttribute("ExtractionLocked")
+		end, 12, "carrier exposes mount")
+		pull("Carrier shield plate")
+		check(shield:GetAttribute("Depleted") == true, "Rusthand removes shield in wave " .. wave)
+		local countBefore = latest.stored
+		pull("Carrier shield plate")
+		check(latest.stored == countBefore, "component cannot duplicate")
+		for shot = 1, 6 do
+			if (world["Loading Sentry"] :: Model):GetAttribute("Health") == 0 then
+				break
+			end
+			if latest.stored == 0 then
+				move(Vector3.new(-17, 4, -62))
+				pull("Lane scrap outlet A")
+			end
+			move(Vector3.new(-14, 4, -78))
+			fireAt("Loading Sentry")
+		end
+		check(
+			(world["Loading Sentry"] :: Model):GetAttribute("Health") == 0,
+			"gunner defeated with Rusthand"
+		)
+		for shot = 1, 8 do
+			if (world["Shield Carrier"] :: Model):GetAttribute("Health") == 0 then
+				break
+			end
+			move(Vector3.new(-17, 4, -62))
+			pull("Lane scrap outlet A")
+			move(Vector3.new(3, 4, -62))
+			fireAt("Shield Carrier")
+		end
+		check(
+			(world["Shield Carrier"] :: Model):GetAttribute("Health") == 0,
+			"carrier defeated with Rusthand"
+		)
+		if wave < 3 then
+			check(not latest.inductionKit and latest.contractStage == 1, "kit waits for final wave")
+			move(Vector3.new(0, 4, -61))
+			task.wait(5.5)
+		end
 	end
 	check(
-		latest.contractStage == 2 and latest.ferrite >= 6 and latest.salvage >= 55,
-		"lane clear guarantees complete Induction recipe"
+		latest.contractStage == 2 and latest.inductionKit and latest.salvage >= latest.inductionCost,
+		"earned contract covers recipe"
 	)
+	move(Vector3.new(0, 4, -110))
+	check(player.Character:GetPivot().Position.Z > -103, "next room locked before Induction")
+
 	move(Vector3.new(-18, 4, -96))
 	request("forge")
 	request("buy")
 	request("close")
 	check(latest.owned and latest.equipped == 2, "lane Forge purchases and fits Induction")
+	check(latest.routeOpen, "forged Induction releases physical security gate")
 	move(Vector3.new(17, 4, -110))
 	pull("Chamber heavy flywheel")
 	check(latest.nextMetal == "HEAVY", "Induction extracts heavy stock")
@@ -165,6 +186,15 @@ local ok, err = pcall(function()
 	manual("STORAGE_REVIEW", function()
 		return player:GetAttribute("StorageReviewed") == true
 	end)
+	request("volley", Vector3.new(0, 6, -80))
+	check(
+		latest.stored == 0 and latest.volleyReadyAt > workspace:GetServerTimeNow(),
+		"Volley atomically consumes ammo and starts cooldown"
+	)
+	check(
+		player.PlayerGui.BreakerQuayHUD.MagneticVolley.Visible,
+		"right-side Volley indicator visible"
+	)
 	-- Death recovery retains equipment/rewards and resets the unfinished machine.
 	local balance = latest.salvage
 	local humanoid = player.Character:FindFirstChildOfClass("Humanoid") :: Humanoid

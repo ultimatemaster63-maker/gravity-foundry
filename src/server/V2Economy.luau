@@ -1,14 +1,16 @@
 --!strict
 -- Server-owned V2 economy rules. Field ammunition is deliberately separate.
 local Economy = {}
+Economy.inductionCost = 180
 export type Ledger = {
 	salvage: number,
 	ferrite: number,
 	claimed: { [string]: boolean },
 	induction: boolean,
+	inductionKit: boolean,
 }
 function Economy.new(): Ledger
-	return { salvage = 0, ferrite = 0, claimed = {}, induction = false }
+	return { salvage = 0, ferrite = 0, claimed = {}, induction = false, inductionKit = false }
 end
 function Economy.claim(
 	ledger: Ledger,
@@ -36,11 +38,10 @@ function Economy.claim(
 	return true
 end
 function Economy.forgeInduction(ledger: Ledger): boolean
-	if ledger.induction or ledger.salvage < 50 or ledger.ferrite < 6 then
+	if ledger.induction or ledger.salvage < Economy.inductionCost or not ledger.inductionKit then
 		return false
 	end
-	ledger.salvage -= 50
-	ledger.ferrite -= 6
+	ledger.salvage -= Economy.inductionCost
 	ledger.induction = true
 	return true
 end

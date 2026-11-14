@@ -9,22 +9,25 @@ function Processing.build(part: any): any
 	local orange = Color3.fromRGB(186, 96, 60)
 	local gate = Instance.new("Model")
 	gate.Name = "Jammed processing shutter"
-	for _, x in { 17, 25 } do
-		part("Shutter guide", Vector3.new(0.5, 8, 1), CFrame.new(x, 3.5, -20), steel)
+	for _, x in { -6, 6 } do
+		part("Shutter guide", Vector3.new(0.5, 14, 1), CFrame.new(x, 6.5, -57), steel)
 	end
-	part("Processing lift header", Vector3.new(9, 0.7, 1.5), CFrame.new(21, 7.5, -20), steel)
+	part("Processing lift header", Vector3.new(13, 0.7, 1.5), CFrame.new(0, 13.5, -57), steel)
 	for i = 1, 5 do
 		local slat = part(
 			"Reinforced shutter slat",
-			Vector3.new(7.5, 1, 0.6),
-			CFrame.new(21, i - 0.1, -20),
+			Vector3.new(11.5, 2.4, 0.8),
+			CFrame.new(0, i * 2.4 - 1.7, -57),
 			steel
 		)
 		slat.Parent = gate
 	end
 	gate.Parent = workspace.GravityFoundryV2Runtime
+	for _, x in { -21, 21 } do
+		part("Loading security bulkhead", Vector3.new(30, 14, 1.2), CFrame.new(x, 6.5, -57), steel)
+	end
 	local pin =
-		part("Shutter shear pin", Vector3.new(0.7, 1.4, 0.9), CFrame.new(18, 3, -19.3), orange)
+		part("Shutter shear pin", Vector3.new(0.7, 1.4, 0.9), CFrame.new(-5, 3, -56.3), orange)
 	local source = part("Heavy flywheel", Vector3.new(1, 2, 2), CFrame.new(20, 2, -9), copper)
 	source.Shape = Enum.PartType.Cylinder
 	source:SetAttribute("MetalClass", "Heavy")
@@ -32,7 +35,7 @@ function Processing.build(part: any): any
 	part("Flywheel recovery spindle", Vector3.new(2.2, 0.35, 0.35), CFrame.new(20, 2, -9), steel).CanQuery =
 		false
 	local console =
-		part("Processing lift console", Vector3.new(1.3, 2.6, 1), CFrame.new(23, 1, -16), steel)
+		part("Processing lift console", Vector3.new(1.3, 2.6, 1), CFrame.new(5, 1, -52), steel)
 	local lamp = part(
 		"Processing status lamp",
 		Vector3.new(0.9, 0.3, 0.12),
@@ -99,7 +102,7 @@ function Processing.build(part: any): any
 				TweenService:Create(
 					p,
 					TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
-					{ Position = p.Position + Vector3.new(0, 6, 0) }
+					{ Position = p.Position + Vector3.new(0, 14, 0) }
 				):Play()
 			end
 		end
