@@ -589,7 +589,8 @@ RunService:BindToRenderStep(
 						data.destination,
 						t - data.launchAt,
 						data.duration,
-						data.heavy
+						data.heavy,
+						metal:GetAttribute("FlightReleaseDelay")
 					)
 				elseif pulling then
 					local e = emitter(data.actor)

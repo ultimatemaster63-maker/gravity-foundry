@@ -473,12 +473,42 @@ end
 local volleyButton = UI.button(
 	"MagneticVolley",
 	gui,
-	UDim2.fromOffset(224, 44),
-	UDim2.new(0, 24, 1, -132),
+	UDim2.fromOffset(244, 58),
+	UDim2.new(1, -268, 0.5, 16),
 	"R / MAGNETIC VOLLEY",
 	volley
 )
 volleyButton.Visible = false
+volleyButton.Text = ""
+local volleyKey = UI.text(
+	"Keycap",
+	volleyButton,
+	UDim2.fromOffset(32, 30),
+	UDim2.fromOffset(10, 12),
+	"R",
+	20,
+	true
+)
+volleyKey.TextXAlignment = Enum.TextXAlignment.Center
+volleyKey.BackgroundTransparency, volleyKey.BackgroundColor3 = 0, UI.surface
+local volleyTitle = UI.text(
+	"Ability",
+	volleyButton,
+	UDim2.fromOffset(184, 22),
+	UDim2.fromOffset(51, 7),
+	"MAGNETIC VOLLEY",
+	15,
+	true
+)
+local volleyStatus = UI.text(
+	"Status",
+	volleyButton,
+	UDim2.fromOffset(184, 20),
+	UDim2.fromOffset(51, 30),
+	"LOAD METAL",
+	12
+)
+local volleyIntroUntil, volleySeen = 0, false
 local volleyFill = UI.rule(volleyButton, UDim2.new(0, 0, 1, -3), UDim2.fromScale(1, 0), UI.jade)
 volleyFill.Size = UDim2.new(1, 0, 0, 3)
 CAS:BindAction("V2Volley", function(_, input)
@@ -500,12 +530,21 @@ RunService.RenderStepped:Connect(function()
 	local key = if UIS:GetLastInputType() == Enum.UserInputType.Gamepad1
 		then "X"
 		else if UIS.TouchEnabled then "TAP" else "R"
-	volleyButton.Text = if state.volleyCharging
-		then "MAGNETIC VOLLEY / CHARGING"
-		elseif remaining > 0 then string.format("VOLLEY / %.1fs", remaining)
-		elseif state.stored == 0 then key .. " / VOLLEY • LOAD METAL"
-		else key .. " / VOLLEY • " .. state.stored .. " PIECES"
-	volleyButton.TextColor3 = if remaining > 0 or state.stored == 0 then UI.muted else UI.jade
+	if not volleySeen then
+		volleySeen, volleyIntroUntil = true, os.clock() + 6
+	end
+	volleyKey.Text = key
+	volleyTitle.Text = if os.clock() < volleyIntroUntil
+		then "LAUNCH ALL METAL"
+		else "MAGNETIC VOLLEY"
+	volleyStatus.Text = if state.volleyCharging
+		then "RELEASING"
+		elseif remaining > 0 then string.format("COOLDOWN / %.1fs", remaining)
+		elseif state.stored == 0 then "UNAVAILABLE / LOAD METAL"
+		else "READY / " .. state.stored .. " PIECES"
+	local color = if remaining > 0 or state.stored == 0 then UI.muted else UI.jade
+	volleyKey.TextColor3, volleyTitle.TextColor3, volleyStatus.TextColor3 = color, color, color
+	volleyButton.AutoButtonColor = remaining == 0 and state.stored > 0
 	volleyFill.Size = UDim2.new(1 - remaining / ability.cooldown, 0, 0, 3)
 end)
 local sourceCache: { BasePart } = {}

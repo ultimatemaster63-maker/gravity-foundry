@@ -29,7 +29,7 @@ local profiles: { [number]: any } = {
 		stroke = 1.2,
 		soundPitch = 0.85,
 		trailLife = 0.17,
-		volley = { charge = 0.42, cooldown = 8 },
+		volley = { charge = 0.20, cooldown = 8 },
 	},
 }
 function Profiles.get(tier: number): any

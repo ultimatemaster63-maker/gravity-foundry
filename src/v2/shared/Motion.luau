@@ -6,10 +6,10 @@ Motion.releaseDelay = 0.09
 Motion.poses = {
 	volley = {
 		{ 0, 30, -35, 0.35 },
-		{ 0.18, 64, -22, 0.8 },
-		{ 0.42, 76, -8, 1 },
-		{ 0.52, 90, -4, 1 },
-		{ 0.76, 0, 0, 0 },
+		{ 0.09, 64, -22, 0.8 },
+		{ 0.20, 76, -8, 1 },
+		{ 0.24, 90, -4, 1 },
+		{ 0.48, 0, 0, 0 },
 	},
 	stored = {
 		{ 0, 26, -24, 0.8 },
@@ -109,9 +109,10 @@ function Motion.flight(
 	destination: Vector3,
 	elapsed: number,
 	duration: number,
-	heavy: boolean
+	heavy: boolean,
+	releaseDelay: number?
 ): CFrame
-	local t = math.clamp((elapsed - Motion.releaseDelay) / duration, 0, 1)
+	local t = math.clamp((elapsed - (releaseDelay or Motion.releaseDelay)) / duration, 0, 1)
 	local u = t * t
 	local delta = destination - origin.Position
 	local side = if delta.Magnitude > 0.01 then delta.Unit:Cross(Vector3.yAxis) else Vector3.xAxis

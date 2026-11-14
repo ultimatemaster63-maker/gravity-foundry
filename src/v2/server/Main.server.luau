@@ -476,6 +476,11 @@ local function launchMetal(
 	local heavy = metal:GetAttribute("MetalClass") == "Heavy"
 	local travel =
 		math.max(0.10, (destination - metal.Position).Magnitude / (if heavy then 100 else 150))
+	local releaseDelay = if volley then 0.02 else Motion.releaseDelay
+	if volley then
+		travel /= 1.6
+	end
+	metal:SetAttribute("FlightReleaseDelay", releaseDelay)
 	local damage = if heavy then 72 else 36
 	s.captures[metal] = nil
 	metal:SetAttribute("Launched", true)
@@ -609,11 +614,11 @@ local function launchMetal(
 			metal:Destroy()
 			return
 		end
-		local elapsed = math.min(os.clock() - flightAt, travel + Motion.releaseDelay)
+		local elapsed = math.min(os.clock() - flightAt, travel + releaseDelay)
 		local steps = math.clamp(math.ceil((elapsed - previousTime) / 0.025), 1, 8)
 		for i = 1, steps do
 			local at = previousTime + (elapsed - previousTime) * i / steps
-			local nextCF = Motion.flight(flightOrigin, destination, at, travel, heavy)
+			local nextCF = Motion.flight(flightOrigin, destination, at, travel, heavy, releaseDelay)
 			local movement = nextCF.Position - metal.Position
 			local hit = if movement.Magnitude > 0.001
 				then sight(p, metal.Position, movement, true)
@@ -625,7 +630,7 @@ local function launchMetal(
 			metal.CFrame = nextCF
 		end
 		previousTime = elapsed
-		if elapsed >= travel + Motion.releaseDelay then
+		if elapsed >= travel + releaseDelay then
 			-- Check the final contact with a small numerical tolerance.
 			local direction = destination - flightOrigin.Position
 			local contact = if direction.Magnitude > 0.01
