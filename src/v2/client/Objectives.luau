@@ -27,15 +27,26 @@ function Objectives.describe(
 	end
 	local stage = s.contractStage or 0
 	if stage == 4 then
-		return 10,
-			"SEPARATOR ONLINE",
-			"Contract complete. Replay at the chamber terminal; equipment stays yours.",
-			"Separator restart terminal"
+		if s.researchComplete then
+			return 13,
+				"RESONANCE SCHEMATIC SECURED",
+				"Core retained. Tier 3 assembly awaits the next sector.",
+				"Resonance research cradle"
+		elseif not s.annexReleased then
+			return 11,
+				"EXPLORE THE RESONANCE ANNEX",
+				"Extract the gantry transport lock beyond the Warden.",
+				"Annex gantry transport lock"
+		end
+		return 12,
+			"ANALYSE THE WARDEN CORE",
+			"Cross the aligned gantry. Use the research cradle.",
+			"Resonance research cradle"
 	end
 	if stage == 3 then
 		return 9,
-			"RESTART THE FACILITY",
-			"Warden disabled. Press F at the restart terminal.",
+			"POWER THE RESEARCH ANNEX",
+			"Core secured. F at the separator restart terminal.",
 			"Separator restart terminal"
 	end
 	if stage == 2 then
@@ -63,10 +74,21 @@ function Objectives.describe(
 				"Load three pieces, aim at the Sentry group and use R / Volley. Single launches also work.",
 				"Interlock Sentry"
 		end
+		if s.bossPhase == 3 then
+			return 8,
+				"EXTRACT THE MAGNETIC CORE",
+				"Hold pull on the core. A full rail cannot block extraction.",
+				"Warden magnetic core"
+		elseif s.bossPhase == 2 then
+			return 8,
+				"BREAK THE CENTRAL ASSEMBLY",
+				"Flank the committed lance. Launch into the opened compartment.",
+				"Warden central assembly"
+		end
 		return 8,
-			"DISABLE THE SEPARATOR WARDEN",
-			"Heavy hits interrupt. Pull exposed regulators to disable its shield or wide press.",
-			"Separator Warden hull"
+			"REMOVE BOTH SIDE REGULATORS",
+			"Dodge amber. Extract a regulator during recovery; heavy hits interrupt.",
+			(if s.sweepRemoved then "Warden press regulator" else "Warden sweep regulator")
 	end
 	if stage == 1 then
 		if not s.feedRestored then

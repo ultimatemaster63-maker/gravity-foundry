@@ -63,12 +63,25 @@ local skipTraining = UI.button(
 	gui,
 	UDim2.fromOffset(160, 36),
 	UDim2.fromOffset(24, 128),
-	"Skip Tutorial",
+	"T / Skip Tutorial",
 	function()
 		held = false
 		remote:FireServer("tutorialSkip")
 	end
 )
+CAS:BindAction("V2SkipTutorial", function(_, input)
+	if
+		input == Enum.UserInputState.Begin
+		and state
+		and (state.tutorialStage or 0) >= 1
+		and state.tutorialStage <= 3
+	then
+		held = false
+		remote:FireServer("tutorialSkip")
+		return Enum.ContextActionResult.Sink
+	end
+	return Enum.ContextActionResult.Pass
+end, false, Enum.KeyCode.T, Enum.KeyCode.ButtonB)
 local trainingTitle = UI.text(
 	"TrainingTitle",
 	gui,
@@ -1058,6 +1071,9 @@ RunService.RenderStepped:Connect(function(dt)
 		UI.flash(heading, UI.jade)
 	end
 	local lesson = state.tutorialStage or 0
+	skipTraining.Text = if UIS.TouchEnabled
+		then "Skip Tutorial"
+		else if UIS.GamepadEnabled then "B / Skip Tutorial" else "T / Skip Tutorial"
 	skipTraining.Visible = lesson >= 1 and lesson <= 3 and not open
 	trainingTitle.Visible = lesson >= 1 and lesson <= 3 and os.clock() < introUntil
 	if lesson >= 1 and lesson <= 3 then

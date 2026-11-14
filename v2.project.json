@@ -20,6 +20,9 @@
         },
         "MagneticProfiles": {
           "$path": "src/v2/shared/MagneticProfiles.luau"
+        },
+        "MetalBody": {
+          "$path": "src/v2/shared/MetalBody.luau"
         }
       }
     },
@@ -55,6 +58,15 @@
         },
         "Training": {
           "$path": "src/v2/server/Training.luau"
+        },
+        "Wrecks": {
+          "$path": "src/v2/server/Wrecks.luau"
+        },
+        "Generator": {
+          "$path": "src/v2/server/Generator.luau"
+        },
+        "Aftermath": {
+          "$path": "src/v2/server/Aftermath.luau"
         }
       }
     },

@@ -1,6 +1,7 @@
 --!strict
 -- Local presentation only. Server metal instances remain the ammunition authority.
 local FX = {}
+local Body = require(game.ReplicatedStorage.GravityFoundryShared.MetalBody)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -192,18 +193,7 @@ local function track(metal: BasePart, actor: Player, tier: number): any
 		return nil
 	end
 	local proxy = metal:Clone()
-	for _, child in proxy:GetChildren() do
-		if
-			not (
-				child:IsA("DataModelMesh")
-				or child:IsA("SurfaceAppearance")
-				or child:IsA("Decal")
-				or child:IsA("Texture")
-			)
-		then
-			child:Destroy()
-		end
-	end
+	Body.clean(proxy)
 	proxy.Name = "Suspended " .. (metal:GetAttribute("SourceName") or "metal")
 	proxy.Anchored, proxy.CanQuery, proxy.CanCollide, proxy.CanTouch, proxy.CastShadow =
 		true, false, false, false, false
@@ -236,7 +226,7 @@ local function track(metal: BasePart, actor: Player, tier: number): any
 		p.Shape, p.Material, p.Parent = Enum.PartType.Ball, Enum.Material.Neon, proxy
 		table.insert(data.motes, p)
 	end
-	metal.LocalTransparencyModifier = 1
+	Body.hide(metal, 1)
 	return data
 end
 local function launch(data: any, metal: BasePart, event: any)
@@ -538,6 +528,11 @@ RunService:BindToRenderStep(
 				disconnect(data)
 				-- Retain the final trail samples briefly, without keeping a metal ghost.
 				data.proxy.Transparency = 1
+				for _, v in data.proxy:GetChildren() do
+					if v:IsA("BasePart") then
+						v.Transparency = 1
+					end
+				end
 				for _, p in data.motes do
 					p.Transparency = 1
 				end
@@ -548,7 +543,7 @@ RunService:BindToRenderStep(
 				Debris:AddItem(data.proxy, data.profile.trailLife)
 				tracked[metal] = nil
 			else
-				metal.LocalTransparencyModifier = 1
+				Body.hide(metal, 1)
 				local slot = metal:GetAttribute("RailSlot") or 1
 				local extent = math.max(data.proxy.Size.X, data.proxy.Size.Y, data.proxy.Size.Z) / 2
 				local destination = root.CFrame * Motion.rail(data.tier, slot, t, data.proxy.Size)
@@ -604,6 +599,7 @@ RunService:BindToRenderStep(
 				else
 					data.proxy.CFrame = data.proxy.CFrame:Lerp(destination, 1 - math.exp(-18 * dt))
 				end
+				Body.move(data.proxy, data.proxy.CFrame)
 				if (pulling or isCharging) and data.state ~= "launch" then
 					connect(data)
 					local e = emitter(data.actor)

@@ -12,7 +12,8 @@ function Contract.build(
 	part: any,
 	world: Instance,
 	motion: RemoteEvent,
-	reward: (Player, string, number, number) -> ()
+	reward: (Player, string, number, number) -> (),
+	wrecks: any
 ): any
 	local self: any = {
 		stage = 0,
@@ -25,6 +26,7 @@ function Contract.build(
 		laneCleared = false,
 		complete = false,
 		started = false,
+		coreSecured = false,
 		sources = {},
 		enemies = {},
 		lastOccupied = 0,
@@ -125,7 +127,9 @@ function Contract.build(
 	for _, z in { -57, -103, -158 } do
 		shape("Facility lintel", Vector3.new(56, 1.2, 2), Vector3.new(0, 11, z), steel)
 	end
-	shape("Chamber rear wall", Vector3.new(56, 12, 1), Vector3.new(0, 5, -159), steel)
+	for _, x in { -17, 17 } do
+		shape("Chamber rear wall", Vector3.new(22, 12, 1), Vector3.new(x, 5, -159), steel)
+	end
 	for _, z in { -64, -88, -111, -132 } do
 		for _, x in { -1, 1 } do
 			shape(
@@ -206,15 +210,18 @@ function Contract.build(
 	source("Chamber scrap outlet A", "ammo:chamber:a", Vector3.new(-18, 1, -111), false)
 	source("Chamber scrap outlet B", "ammo:chamber:b", Vector3.new(18, 1, -130), false)
 	source("Chamber heavy flywheel", "ammo:chamber:heavy", Vector3.new(17, 1.5, -114), true)
-	local coupling = source("Jammed feed coupling", "mission:feed", Vector3.new(-15, 3, -61), false)
+	local coupling =
+		source("Jammed feed coupling", "mission:feed", Vector3.new(-14.3, 2, -54), false)
 	coupling:SetAttribute("OneShotSource", true)
+	coupling:SetAttribute("Component", "Generator shaft obstruction")
 	coupling:SetAttribute("CombatSupply", nil)
 	local feedLabel = label(coupling, "HOLD E / REMOVE FEED JAM", 40)
 	local drive =
 		shape("Loading feed drive", Vector3.new(1, 4, 4), Vector3.new(-19, 3, -62), copper)
 	drive.Shape, drive.CanCollide, drive.CanQuery = Enum.PartType.Cylinder, false, false
+	local generator = require(script.Parent.Generator).build(part)
 	for _, d in self.sources do
-		if d.key == "ammo:lane:b" then
+		if d.part:GetAttribute("CombatSupply") then
 			d.part:SetAttribute("ExtractionLocked", true)
 		end
 	end
@@ -375,6 +382,13 @@ function Contract.build(
 		end
 		e.label = label(hull, name, 65)
 		m:SetAttribute("ContractEnemy", true)
+		m:SetAttribute("RigVersion", "ProceduralMechanicalV2")
+		local hook = Instance.new("BindableEvent")
+		hook.Name = "AnimationCueRequested"
+		hook.Parent = m
+		m:GetAttributeChangedSignal("AnimationCue"):Connect(function()
+			hook:Fire(m:GetAttribute("AnimationCue"), workspace:GetServerTimeNow())
+		end)
 		table.insert(self.enemies, e)
 		return e
 	end
@@ -388,6 +402,56 @@ function Contract.build(
 	local gunner = makeEnemy("Loading Sentry", Vector3.new(-12, 4, -90), 108, "gunner")
 	local boss = makeEnemy("Separator Warden", Vector3.new(0, 6, -148), 432, "warden")
 	self.boss = boss
+	boss.phase, boss.integrity = 1, 144
+	boss.model:SetAttribute("BossPhase", 1)
+	boss.model:SetAttribute("AnimationCue", "Warden_Idle")
+	local shutters = {}
+	for _, side in { -1, 1 } do
+		local plate = shape(
+			"Warden central armour shutter",
+			Vector3.new(2.5, 3.5, 0.5),
+			boss.base.Position + Vector3.new(side * 1.3, -0.4, 3.5),
+			ceramic,
+			boss.model
+		)
+		plate.CanCollide = false
+		table.insert(shutters, { part = plate, side = side })
+	end
+	local assembly = shape(
+		"Warden central assembly",
+		Vector3.new(3.6, 2.8, 0.6),
+		boss.base.Position + Vector3.new(0, -0.4, 3.1),
+		steel
+	)
+	assembly.CanCollide, assembly.CanQuery, assembly.Transparency = false, false, 1
+	local core = source(
+		"Warden magnetic core",
+		"mission:warden-core",
+		boss.base.Position + Vector3.new(0, -0.4, 3.55),
+		true
+	)
+	core.Shape, core.Size, core.Material =
+		Enum.PartType.Ball, Vector3.new(1.5, 1.5, 1.5), Enum.Material.Neon
+	core.Color = mint
+	core:SetAttribute("CombatSupply", nil)
+	core:SetAttribute("QuestComponent", true)
+	core:SetAttribute("Component", "Unique Warden core")
+	core:SetAttribute("ExtractionLocked", true)
+	core.CanQuery, core.Transparency = false, 1
+	local coreLight = Instance.new("PointLight")
+	coreLight.Color, coreLight.Range, coreLight.Brightness, coreLight.Parent = mint, 10, 0, core
+	local annex = require(script.Parent.Aftermath).build(
+		part,
+		world,
+		function(p: Player, key: string, a: number, b: number)
+			reward(p, "contract:story:" .. key, a, b)
+		end
+	)
+	self.annex = annex
+	table.insert(
+		self.sources,
+		{ part = annex.brake, key = "mission:annex-lock", kind = "ammo", amount = 0, regrow = 0 }
+	)
 	local baffle = source("Heavy separator baffle", "mission:baffle", Vector3.new(0, 3, -100), true)
 	baffle.Shape, baffle.Size, baffle.CanCollide =
 		Enum.PartType.Block, Vector3.new(11, 6, 0.8), true
@@ -544,6 +608,37 @@ function Contract.build(
 		rewardCrew("lane", 180, 0)
 	end)
 	function self.extract(p: BasePart): boolean
+		if p == annex.brake then
+			return annex.extract()
+		end
+		if p == core then
+			if boss.phase ~= 3 or core:GetAttribute("Depleted") then
+				return false
+			end
+			boss.phase, boss.hp, boss.deadAt, boss.windup = 4, 0, os.clock(), 0
+			boss.model:SetAttribute("BossPhase", 4)
+			boss.model:SetAttribute("AnimationCue", "Warden_Shutdown")
+			if boss.warning then
+				boss.warning:Destroy()
+				boss.warning = nil
+			end
+			core:SetAttribute("Depleted", true)
+			coreLight.Brightness = 0
+			self.coreSecured, self.stage = true, 3
+			prompt.Enabled = true
+			prompt.ObjectText = "Unique core secured / restart the facility"
+			terminalText.Text = "WARDEN SHUT DOWN\nF / POWER THE RESONANCE ANNEX"
+			rewardCrew("core", 0, 0)
+			motion:FireAllClients({
+				kind = "impact",
+				position = core.Position,
+				normal = Vector3.zAxis,
+				hit = true,
+				heavy = true,
+				disabled = true,
+			})
+			return true
+		end
 		if p == baffle then
 			if not self.routeOpen or self.baffleRemoved then
 				return false
@@ -556,9 +651,10 @@ function Contract.build(
 				return false
 			end
 			self.feedRestored = true
+			generator.start()
 			feedLabel.Text = "LOADING LINE ONLINE / SCRAP FEEDS READY"
 			for _, d in self.sources do
-				if d.key == "ammo:lane:b" then
+				if d.part:GetAttribute("CombatSupply") then
 					d.part:SetAttribute("ExtractionLocked", false)
 				end
 			end
@@ -579,6 +675,27 @@ function Contract.build(
 					then
 						return false
 					end
+					if e == boss then
+						if boss.phase ~= 1 then
+							return false
+						end
+						p:SetAttribute("Depleted", true)
+						boss.model:SetAttribute(
+							"AnimationCue",
+							if c.key == "component:sweep"
+								then "Warden_RegulatorLeft"
+								else "Warden_RegulatorRight"
+						)
+						if
+							boss.components[1].part:GetAttribute("Depleted")
+							and boss.components[2].part:GetAttribute("Depleted")
+						then
+							boss.phase, boss.exposedAt = 2, os.clock()
+							boss.model:SetAttribute("BossPhase", 2)
+							boss.model:SetAttribute("AnimationCue", "Warden_CompartmentOpen")
+							assembly.CanQuery, assembly.Transparency = true, 0
+						end
+					end
 					e.stagger = os.clock() + 2.8
 					e.windup = 0
 					if e.warning then
@@ -592,13 +709,65 @@ function Contract.build(
 		end
 		return true
 	end
-	function self.hit(hit: RaycastResult, heavy: boolean): (boolean, number, string?)
+	function self.hit(
+		hit: RaycastResult,
+		heavy: boolean,
+		isWreck: boolean?
+	): (boolean, number, string?)
+		if
+			hit.Instance == core
+			or hit.Instance == assembly
+			or hit.Instance:IsDescendantOf(boss.model)
+		then
+			if not self.relaysCleared or boss.phase == 4 then
+				return true, 0, "WARDEN INTERLOCK"
+			end
+			if boss.phase == 1 then
+				if heavy and os.clock() >= boss.staggerReady then
+					boss.stagger, boss.staggerReady, boss.windup =
+						os.clock() + 2.8, os.clock() + 6, 0
+					if boss.warning then
+						boss.warning:Destroy()
+						boss.warning = nil
+					end
+				end
+				return true, 0, "EXTRACT BOTH SIDE REGULATORS / RECOVERY WINDOW"
+			elseif boss.phase == 2 then
+				if hit.Instance ~= assembly then
+					return true, 0, "AIM AT THE EXPOSED CENTRAL ASSEMBLY"
+				end
+				local damage =
+					math.min(boss.integrity, if isWreck then 108 else if heavy then 72 else 36)
+				boss.integrity -= damage
+				boss.model:SetAttribute("CompartmentIntegrity", boss.integrity)
+				boss.hitAt = os.clock()
+				if boss.integrity == 0 then
+					boss.phase = 3
+					boss.model:SetAttribute("BossPhase", 3)
+					boss.model:SetAttribute("AnimationCue", "Warden_CoreExposed")
+					assembly.CanQuery, assembly.Transparency = false, 1
+					core.Transparency, core.CanQuery = 0, true
+					core:SetAttribute("ExtractionLocked", false)
+					coreLight.Brightness = 1.5
+				end
+				return true,
+					damage,
+					if boss.phase == 3
+						then "EXTRACT THE MAGNETIC CORE / HOLD E"
+						else "CENTRAL ASSEMBLY FRACTURED"
+			else
+				return true, 0, "EXTRACT THE CORE / PROJECTILES CANNOT SHUT IT DOWN"
+			end
+		end
 		for _, e in self.enemies do
 			local belongs = hit.Instance:IsDescendantOf(e.model)
 			for _, c in e.components do
 				if hit.Instance == c.part then
 					belongs = true
 				end
+			end
+			if belongs and e == boss then
+				return true, 0, "EXTRACT THE REGULATORS"
 			end
 			if belongs then
 				if
@@ -624,7 +793,9 @@ function Contract.build(
 						and now > e.stagger
 						and not e.components[1].part:GetAttribute("Depleted")
 				end
-				local damage = if protected and not heavy then 6 else if heavy then 72 else 36
+				local damage = if isWreck
+					then 108
+					else if protected and not heavy then 6 else if heavy then 72 else 36
 				local interrupted = heavy and now >= e.staggerReady
 				if interrupted then
 					e.stagger = now + 2.8
@@ -651,6 +822,9 @@ function Contract.build(
 						end
 					end
 					self.relaysCleared = allDown
+					if e ~= boss then
+						wrecks.spawn(e.model, e.hull)
+					end
 					e.deadAt = now
 					e.windup = 0
 					for _, c in e.components do
@@ -696,6 +870,13 @@ function Contract.build(
 				end
 			end
 			self.cycle += 1
+			generator.stop()
+			boss.phase, boss.integrity = 1, 144
+			boss.model:SetAttribute("BossPhase", 1)
+			assembly.CanQuery, assembly.Transparency = false, 1
+			core.Transparency, core.CanQuery = 1, false
+			core:SetAttribute("Depleted", false)
+			core:SetAttribute("ExtractionLocked", true)
 			self.routeOpen, self.feedRestored, self.securityCleared = false, false, false
 			self.baffleRemoved, self.relaysCleared = false, false
 			baffle:SetAttribute("Depleted", false)
@@ -706,7 +887,7 @@ function Contract.build(
 			kitPrompt.Enabled = false
 			kitLabel.Text = "INDUCTION KIT / SECURITY LOCKED"
 			for _, d in self.sources do
-				if d.key == "ammo:lane:b" then
+				if d.part:GetAttribute("CombatSupply") then
 					d.part:SetAttribute("ExtractionLocked", true)
 				end
 			end
@@ -734,33 +915,44 @@ function Contract.build(
 		elseif boss.hp <= 0 then
 			self.complete = true
 			self.stage = 4
+			annex.unlock()
 			for _, l in lamps do
 				l.Color = mint
 			end
 			rewardCrew("restart", 90, 0)
 			terminalText.Text =
-				"FACILITY ONLINE / +90 SALVAGE\nF / REPLAY CONTRACT • GEAR RETAINED"
+				"ANNEX OPEN / EXPLORE BEYOND THE WARDEN\nF / OPTIONAL REPLAY • CORE + GEAR RETAINED"
 			prompt.ActionText, prompt.ObjectText =
 				"Replay contract", "Whole crew at terminal • upgrades retained"
 		end
 	end)
 	local function attack(e: any, target: Vector3, now: number)
 		e.shots += 1
-		e.windup = now + (if e == boss then 1.15 else if e == carrier then 1.0 else 0.85)
+		e.model:SetAttribute(
+			"AnimationCue",
+			if e == boss
+				then (if boss.phase == 2
+					then "Warden_InductionLance"
+					else if e.shots % 2 == 0 then "Warden_Press" else "Warden_Sweep")
+				else "Robot_Attack"
+		)
+		e.windup = now + (if e == boss then 1.4 else if e == carrier then 1.0 else 0.85)
 		e.target = target
 		e.attackCycle = self.cycle
 		local warning = shape(
 			"Committed machine attack",
 			Vector3.new(
-				if e == carrier
-					then 8
+				if e == boss and boss.phase >= 2
+					then 5
+					elseif e == carrier then 8
 					elseif e == boss and e.shots % 2 == 0 and not e.components[1].part:GetAttribute(
 						"Depleted"
 					) then 19
 					else 8,
 				0.06,
-				if e == gunner
-					then 18
+				if e == boss and boss.phase == 2
+					then 24
+					elseif e == gunner then 18
 					else if e == boss
 							and not e.components[2].part:GetAttribute("Depleted")
 						then 15
@@ -791,6 +983,19 @@ function Contract.build(
 		Debris:AddItem(warning, 2.5)
 	end
 	function self.step(now: number, dt: number)
+		generator.step(now, dt)
+		for _, v in shutters do
+			local open = if boss.phase >= 2
+				then math.clamp((now - (boss.exposedAt or now)) / 1.2, 0, 1)
+				else 0
+			v.part.CFrame = boss.hull.CFrame
+				* CFrame.new(v.side * (1.3 + open * 2.3), -0.4, 3.5)
+				* CFrame.Angles(0, v.side * open * 0.8, 0)
+		end
+		assembly.CFrame = boss.hull.CFrame * CFrame.new(0, -0.4, 3.1)
+		if not core:GetAttribute("Depleted") then
+			core.CFrame = boss.hull.CFrame * CFrame.new(0, -0.4, 3.55) * CFrame.Angles(0, now, 0)
+		end
 		-- The encounter boundary also covers routes around the dock walls.
 		-- A local physics/camera shortcut cannot activate the next room early.
 		local authorizedCrew = false
@@ -834,15 +1039,15 @@ function Contract.build(
 			self.lastOccupied = now
 		elseif now - self.lastOccupied > 8 and not self.complete then
 			for _, e in self.enemies do
-				if
-					(not self.laneCleared and not self.securityCleared and e ~= boss)
-					or (self.laneCleared and e == boss and e.hp > 0)
-				then
-					resetEnemy(e)
+				e.windup = 0
+				if e.warning then
+					e.warning:Destroy()
+					e.warning = nil
 				end
 			end
 			self.lastOccupied = now
 		end
+
 		if self.complete then
 			rotor.CFrame *= CFrame.Angles(dt * 0.8, 0, 0)
 			for _, f in rotorFins do
@@ -903,11 +1108,22 @@ function Contract.build(
 			local kick = math.exp(-math.max(0, now - e.hitAt) * 12)
 				* math.sin((now - e.hitAt) * 28)
 				* 0.15
-			e.model:PivotTo(
-				e.base
-					* CFrame.new(0, -fall * 1.8, 0)
-					* CFrame.Angles(fall * 0.6, 0, kick + fall * 0.3)
-			)
+			if e.hp > 0 or e == boss then
+				e.model:PivotTo(
+					e.base
+						* CFrame.new(
+							0,
+							-fall * 1.8
+								+ (
+									if e.windup > now
+										then math.sin((e.windup - now) * 2) * 0.3
+										else 0
+								),
+							0
+						)
+						* CFrame.Angles(fall * 0.6, 0, kick + fall * 0.3)
+				)
+			end
 			if fall >= 1 then
 				for _, v in e.model:GetDescendants() do
 					if v:IsA("BasePart") then
@@ -921,11 +1137,21 @@ function Contract.build(
 				end
 				c.part:SetAttribute(
 					"ExtractionLocked",
-					not enabled or e.hp <= 0 or (now > e.recovery and now > e.stagger)
+					not enabled
+						or e.hp <= 0
+						or (e == boss and boss.phase ~= 1)
+						or (now > e.recovery and now > e.stagger)
 				)
 			end
-			e.label.Text = if e.hp <= 0
-				then e.model.Name .. " / DISABLED"
+			e.label.Text = if e == boss and boss.phase == 3
+				then "CORE EXPOSED / HOLD E TO EXTRACT"
+				elseif e == boss and boss.phase == 2 then "CENTRAL ASSEMBLY / "
+					.. boss.integrity
+					.. " INTEGRITY"
+				elseif
+					e == boss and boss.phase == 1
+				then "SIDE REGULATORS / EXTRACT DURING RECOVERY"
+				elseif e.hp <= 0 then e.model.Name .. " / DISABLED"
 				elseif not enabled then e.model.Name .. " / STANDBY"
 				elseif now < e.stagger then e.model.Name .. " / INTERRUPTED"
 				elseif e.windup > 0 then "ATTACK LOCKED / MOVE OFF AMBER"
@@ -953,8 +1179,8 @@ function Contract.build(
 			end
 			if e.windup > 0 and now >= e.windup then
 				e.windup = 0
-				e.recovery = now + (if e == boss then 1.65 else 1.45)
-				e.nextAttack = now + (if e == boss then 2.1 else if e == carrier then 2.4 else 1.8)
+				e.recovery = now + (if e == boss then 2.8 else 1.45)
+				e.nextAttack = now + (if e == boss then 3.6 else if e == carrier then 2.4 else 1.8)
 				local warning = e.warning
 				if warning and warning.Parent then
 					for _, p in Players:GetPlayers() do
@@ -974,7 +1200,9 @@ function Contract.build(
 									)
 								then
 									(p.Character:FindFirstChildOfClass("Humanoid") :: Humanoid):TakeDamage(
-										if e == boss then 24 else 14
+										if e == boss
+											then (if boss.phase == 3 then 12 else 24)
+											else 14
 									)
 								end
 							end

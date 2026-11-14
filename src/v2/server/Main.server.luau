@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Combat = require(script.Parent.Combat)
+local Body = require(game.ReplicatedStorage.GravityFoundryShared.MetalBody)
 local Economy = require(script.Parent.Economy)
 local Scavenger = require(script.Parent.Scavenger)
 local Gear = require(game.ReplicatedStorage.GravityFoundryShared.Gear)
@@ -227,6 +228,14 @@ end
 local function stats(s: any): (number, number)
 	return if s.equipped == 2 then 4 else 2, if s.equipped == 2 then 24 else 18
 end
+local function storedSlots(s: any): number
+	for _, metal in s.held do
+		if metal:GetAttribute("Wreck") then
+			return (if s.equipped == 2 then 4 else 2)
+		end
+	end
+	return #s.held
+end
 local function nearForge(p: Player): boolean
 	local r = root(p)
 	return r ~= nil
@@ -243,7 +252,7 @@ local function sync(p: Player, message: string?, reward: any?)
 	local capacity, reach = stats(s)
 	p:SetAttribute("V2Salvage", s.ledger.salvage)
 	p:SetAttribute("V2Ferrite", s.ledger.ferrite)
-	p:SetAttribute("V2Stored", #s.held)
+	p:SetAttribute("V2Stored", storedSlots(s))
 	p:SetAttribute("V2Equipment", s.equipped)
 	p:SetAttribute("V2InductionOwned", s.ledger.induction)
 	p:SetAttribute("V2DroneUnlocked", s.droneUnlocked)
@@ -266,7 +275,7 @@ local function sync(p: Player, message: string?, reward: any?)
 		ferrite = s.ledger.ferrite,
 		volleyReadyAt = s.volleyReadyAt,
 		volleyCharging = s.volley ~= nil,
-		stored = #s.held,
+		stored = storedSlots(s),
 		learnedExtraction = s.learnedExtraction,
 		learnedLaunch = s.learnedLaunch,
 		tutorialStage = s.tutorialStage,
@@ -299,10 +308,18 @@ local function sync(p: Player, message: string?, reward: any?)
 			then "HEAVY"
 			else "LIGHT",
 		introRecovered = arena.deposits[1]:GetAttribute("Depleted") == true,
+		sweepRemoved = if contract
+			then contract.boss.components[1].part:GetAttribute("Depleted")
+			else false,
+		bossPhase = if contract then contract.boss.phase else 1,
+		coreSecured = if contract then contract.coreSecured else false,
+		annexReleased = if contract then contract.annex.released else false,
+		researchComplete = if contract then contract.annex.complete else false,
 		contractStage = if contract then contract.stage else 0,
 		contractCycle = if contract then contract.cycle else 1,
 	})
 end
+local wrecks = require(script.Parent.Wrecks).build(world, deposits, motion)
 contract = require(script.Parent.Contract).build(
 	part,
 	world,
@@ -311,6 +328,13 @@ contract = require(script.Parent.Contract).build(
 		local s = states[p]
 		if not s then
 			return
+		end
+		if key:match(":core$") then
+			s.ledger.wardenCore = true
+			p:SetAttribute("V2WardenCore", true)
+		elseif key:match(":research$") then
+			s.ledger.resonanceResearch = true
+			p:SetAttribute("V2ResonanceResearch", true)
 		end
 		if key:match(":lane$") then
 			s.ledger.inductionKit = true
@@ -321,14 +345,21 @@ contract = require(script.Parent.Contract).build(
 		end
 		sync(
 			p,
-			if key:match(":lane$")
+			if key:match(":core$")
+				then "WARDEN CORE SECURED • Resonance annex unlocked"
+				elseif
+					key:match(":research$")
+				then "RESONANCE SCHEMATIC RECORDED • core retained for future Tier 3 assembly"
+				elseif
+					key:match(":lane$")
 				then "LOADING LINE RESTORED • +180 Salvage • INDUCTION KIT SECURED"
 				elseif
 					key:find(":wave:", 1, true)
 				then "SECURITY WAVE CLEARED • +40 Salvage • next crew incoming"
 				else "SEPARATOR RESTARTED • +90 Salvage • facility online"
 		)
-	end
+	end,
+	wrecks
 )
 for _, d in contract.sources do
 	table.insert(deposits, d)
@@ -371,7 +402,7 @@ local function join(p: Player)
 		droneCooldowns = {},
 		learnedExtraction = false,
 		learnedLaunch = false,
-		tutorialStage = 1,
+		tutorialStage = if contract.started then 0 else 1,
 		generations = {},
 		lastPull = 0,
 		lastLaunch = 0,
@@ -393,6 +424,14 @@ local function join(p: Player)
 	if contract.laneCleared then
 		s.ledger.inductionKit = true
 		Economy.claim(s.ledger, "crew:completed-lane", "salvage", Economy.inductionCost)
+	end
+	if contract.coreSecured then
+		s.ledger.wardenCore = true
+		p:SetAttribute("V2WardenCore", true)
+	end
+	if contract.annex.complete then
+		s.ledger.resonanceResearch = true
+		p:SetAttribute("V2ResonanceResearch", true)
 	end
 	states[p] = s
 	if contract.started then
@@ -522,7 +561,8 @@ local function launchMetal(
 		travel /= 1.6
 	end
 	metal:SetAttribute("FlightReleaseDelay", releaseDelay)
-	local damage = if heavy then 72 else 36
+	local isWreck = metal:GetAttribute("Wreck") == true
+	local damage = if isWreck then 108 else if heavy then 72 else 36
 	s.captures[metal] = nil
 	metal:SetAttribute("Launched", true)
 	metal:SetAttribute("Volley", volley)
@@ -548,7 +588,7 @@ local function launchMetal(
 		destination = position
 		local contractHit, contractDamage, contractMessage = false, 0, nil
 		if hit and states[p] == s then
-			contractHit, contractDamage, contractMessage = contract.hit(hit, heavy)
+			contractHit, contractDamage, contractMessage = contract.hit(hit, heavy, isWreck)
 		end
 		motion:FireAllClients({
 			kind = "impact",
@@ -609,6 +649,7 @@ local function launchMetal(
 			eye.Color = Color3.fromRGB(255, 225, 175)
 			sync(p, "Sentry hit • " .. damage .. " damage")
 			if enemyHP == 0 then
+				wrecks.spawn(enemy, hull)
 				processing.hit(true)
 				defeatedAt = os.clock()
 				respawnAt = os.clock() + 15
@@ -673,7 +714,7 @@ local function launchMetal(
 				finish(hit, hit.Position)
 				return
 			end
-			metal.CFrame = nextCF
+			Body.move(metal, nextCF)
 		end
 		previousTime = elapsed
 		if elapsed >= travel + releaseDelay then
@@ -775,6 +816,14 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			equip(p)
 			sync(p, "Induction forged • 4 slots • 24-stud reach")
 		elseif aim == 1 or (aim == 2 and s.ledger.induction) then
+			if aim == 1 then
+				for _, m in s.held do
+					if m:GetAttribute("MetalClass") == "Heavy" then
+						sync(p, "Launch heavy metal before fitting Rusthand")
+						return
+					end
+				end
+			end
 			if #s.held > (if aim == 2 then 4 else 2) then
 				sync(p, "Launch excess metal before switching • stored ammunition retained")
 				return
@@ -848,7 +897,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			r.Position,
 			reach,
 			s.equipped,
-			#s.held,
+			storedSlots(s),
 			capacity,
 			now < (s.cooldowns[d.key] or 0),
 			Targeting.visible(d.part, fieldOrigin, p.Character, candidates)
@@ -865,6 +914,10 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			)
 			return
 		end
+		if d.part:GetAttribute("Wreck") and #s.held > 0 then
+			sync(p, "HEAVY WRECK • clear the entire field rail first")
+			return
+		end
 		if not contract.extract(d.part) then
 			sync(p, "Component unavailable")
 			return
@@ -873,6 +926,13 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			s.tutorialStage = 4
 		end
 		training.extracted(d.part)
+		if d.part:GetAttribute("QuestComponent") then
+			d.part:SetAttribute("Depleted", true)
+			d.part.Transparency, d.part.CanQuery = 1, false
+			animate(p, "pull", d.part.Position, nil, s.equipped)
+			sync(p, "UNIQUE WARDEN CORE SECURED • explore the Resonance annex")
+			return
+		end
 		if d.kind ~= "ferrite" or d.part:GetAttribute("OneShotSource") then
 			d.part:SetAttribute("Depleted", true)
 			d.part.Transparency = 1
@@ -890,27 +950,17 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			)
 		end
 		if d.kind ~= "ferrite" then
-			supplies.extracted(d, p, s, capacity, now)
+			supplies.extracted(d, p, s, capacity, now, storedSlots(s))
 		end
 		local captured: BasePart? = nil
-		if #s.held < capacity and d.kind ~= "ferrite" then
+		if storedSlots(s) < capacity and d.kind ~= "ferrite" then
 			-- Clone the physical silhouette, never source logic or depletion state.
 			local metal = d.part:Clone()
-			for _, child in metal:GetChildren() do
-				if
-					not (
-						child:IsA("DataModelMesh")
-						or child:IsA("SurfaceAppearance")
-						or child:IsA("Decal")
-						or child:IsA("Texture")
-					)
-				then
-					child:Destroy()
-				end
-			end
+			Body.clean(metal)
 			for name in metal:GetAttributes() do
 				metal:SetAttribute(name, nil)
 			end
+			metal:SetAttribute("Wreck", d.part:GetAttribute("Wreck"))
 			metal.Name = "Loaded metal"
 			metal.Anchored = true
 			metal.Transparency, metal.LocalTransparencyModifier = 0, 0
@@ -931,6 +981,10 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 					(if heavy then 2.7 else 2.1)
 						/ math.max(d.part.Size.X, d.part.Size.Y, d.part.Size.Z)
 				)
+			if metal:GetAttribute("Wreck") then
+				metal.Size = d.part.Size
+				Body.move(metal, metal.CFrame)
+			end
 			metal.CanCollide = false
 			metal.CanQuery = false
 			metal.CanTouch = false
@@ -1044,7 +1098,8 @@ end)
 RunService.Heartbeat:Connect(function(dt)
 	local now = os.clock()
 	contract.step(now, dt)
-	supplies.step(now, dt, states, contract.stage, contract.cycle)
+	supplies.step(now, dt, states, contract.stage, contract.cycle, contract.feedRestored)
+	wrecks.step(now)
 	training.step(dt)
 	for p, s in states do
 		local r = root(p)
@@ -1121,19 +1176,22 @@ RunService.Heartbeat:Connect(function(dt)
 							p.Character:FindFirstChild("RightHand")
 							or p.Character:FindFirstChild("Right Arm")
 						)
-					metal.CFrame = Motion.pull(
-						capture.origin,
-						desired,
-						if hand and hand:IsA("BasePart") then hand.Position else r.Position,
-						now - capture.time,
-						pullDuration
+					Body.move(
+						metal,
+						Motion.pull(
+							capture.origin,
+							desired,
+							if hand and hand:IsA("BasePart") then hand.Position else r.Position,
+							now - capture.time,
+							pullDuration
+						)
 					)
 				else
 					if capture then
 						animate(p, "stored", metal.Position, metal, s.equipped)
 					end
 					s.captures[metal] = nil
-					metal.CFrame = metal.CFrame:Lerp(desired, 1 - math.exp(-14 * dt))
+					Body.move(metal, metal.CFrame:Lerp(desired, 1 - math.exp(-14 * dt)))
 				end
 			end
 		else
