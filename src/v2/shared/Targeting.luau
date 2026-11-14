@@ -21,6 +21,7 @@ function Targeting.visible(
 	end
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
 	local hit = workspace:Raycast(origin, source.Position - origin, params)
 	return hit == nil or hit.Instance == source
 end

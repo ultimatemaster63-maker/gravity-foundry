@@ -59,5 +59,6 @@ try {
         }
     }
     $scene.Save([IO.Path]::GetFullPath($Output))
+    if (!$StudioAcceptance -and !$ContractAcceptance) { & "$PSScriptRoot/verify-v2-build.ps1" -Place $Output }
     Write-Output "Built visual V2 place: $Output"
 } finally { Pop-Location }
