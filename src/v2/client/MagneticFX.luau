@@ -538,9 +538,6 @@ RunService:BindToRenderStep(
 				disconnect(data)
 				-- Retain the final trail samples briefly, without keeping a metal ghost.
 				data.proxy.Transparency = 1
-				for _, v in data.details do
-					v.part.Transparency = 1
-				end
 				for _, p in data.motes do
 					p.Transparency = 1
 				end
@@ -631,9 +628,6 @@ RunService:BindToRenderStep(
 					end
 				else
 					disconnect(data)
-				end
-				for _, v in data.details do
-					v.part.CFrame = data.proxy.CFrame * v.offset
 				end
 				for i, p in data.motes do
 					local u = (t * 0.55 + i * 0.5) % 1
