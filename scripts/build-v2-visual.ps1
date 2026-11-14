@@ -9,6 +9,10 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 Push-Location $projectRoot
 try {
+    & "$env:USERPROFILE/.rokit/bin/stylua.exe" --check src/v2
+    if ($LASTEXITCODE -ne 0) { throw 'V2 formatting or syntax failed; playable build retained' }
+    & "$env:USERPROFILE/.rokit/bin/selene.exe" src/v2
+    if ($LASTEXITCODE -ne 0) { throw 'V2 lint failed; playable build retained' }
     & "$env:USERPROFILE/.rokit/bin/rojo.exe" build v2.project.json -o build/V2-Code.rbxlx
     if ($LASTEXITCODE -ne 0) { throw 'Rojo build failed' }
     [xml]$scene = Get-Content -LiteralPath $Scenery -Raw -Encoding UTF8

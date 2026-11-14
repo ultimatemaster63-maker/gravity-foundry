@@ -26,6 +26,7 @@ local launched, aimed = false, false
 local launchedAt = -10
 local messageUntil, clock, markerClock = 0, 0, 0
 local objectiveId = 0
+local introUntil = os.clock() + 6
 local objectivePanel =
 	UI.frame("ObjectiveTracker", gui, UDim2.fromOffset(310, 102), UDim2.fromOffset(24, 16))
 UI.rule(objectivePanel, UDim2.new(), UDim2.new(0, 3, 1, 0), UI.copper)
@@ -1045,7 +1046,9 @@ RunService.RenderStepped:Connect(function(dt)
 	heading.Text, instruction.Text = head, objectiveBody
 	heading.TextSize = if #head > 27 then 17 else 19
 	instruction.TextSize = 14
-	step.Text = string.format("RESTORE THE LOADING LINE / %02d", id)
+	step.Text = if os.clock() < introUntil
+		then "NEW CONTRACT / RESTORE THE LOADING LINE"
+		else string.format("RESTORE THE LOADING LINE / %02d", id)
 	if markerClock > 0.25 then
 		markerClock = 0
 		local nearest: BasePart? = nil

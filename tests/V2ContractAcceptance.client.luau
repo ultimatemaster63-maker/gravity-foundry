@@ -8,6 +8,8 @@ local remote = game.ReplicatedStorage.GravityFoundryShared.V2Action
 local world = workspace:WaitForChild("GravityFoundryV2Runtime")
 local latest: any = nil
 local count = 0
+local controls = require(player.PlayerScripts:WaitForChild("PlayerModule")):GetControls()
+controls:Disable()
 local evade = false
 local dodge = game:GetService("RunService").Heartbeat:Connect(function()
 	if not evade then
@@ -74,6 +76,9 @@ local function trigger(partName: string)
 end
 local function reload(key: string, pos: Vector3)
 	move(pos)
+	if source(key):GetAttribute("MetalClass") == "Heavy" then
+		task.wait(3.2)
+	end
 	while latest.depleted[key] do
 		task.wait(0.25)
 	end
@@ -249,3 +254,4 @@ if not ok then
 	warn(err)
 end
 dodge:Disconnect()
+controls:Enable()
