@@ -161,72 +161,28 @@ local function cubic(line: Beam, t: number): Vector3
 	local p1, p2 = p0 + a.WorldAxis * line.CurveSize0, p3 - b.WorldAxis * line.CurveSize1
 	return p0 * (1 - t) ^ 3 + p1 * (3 * (1 - t) ^ 2 * t) + p2 * (3 * (1 - t) * t * t) + p3 * t ^ 3
 end
-local function storageField(proxy: BasePart, color: Color3): { Beam }
-	-- Two short, interrupted poles follow the object dimensions. No enclosing ring.
+local function cradle(parent: BasePart, color: Color3, scale: number, width: number): { Beam }
 	local lines = {}
-	local half = proxy.Size / 2 + Vector3.one * 0.07
-	for _, side in { -1, 1 } do
-		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
-		a.Position = Vector3.new(side * half.X, -half.Y * 0.35, half.Z)
-		b.Position = Vector3.new(side * half.X, half.Y * 0.35, half.Z)
-		a.Parent, b.Parent = proxy, proxy
-		local line = filament(a, b, color, 0.016)
-		line.CurveSize0, line.CurveSize1 = side * 0.10, -side * 0.10
-		line.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.2, 0.7),
-			NumberSequenceKeypoint.new(0.7, 0.75),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		table.insert(lines, line)
+	local half = parent.Size * (0.5 * scale) + Vector3.one * 0.045
+	for _, x in { -1, 1 } do
+		for _, y in { -1, 1 } do
+			local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+			a.Position = Vector3.new(x * half.X, y * half.Y * 0.55, half.Z)
+			b.Position = Vector3.new(x * half.X * 0.55, y * half.Y, half.Z)
+			a.Axis, b.Axis = Vector3.new(0, y, 0), Vector3.new(-x, 0, 0)
+			a.Parent, b.Parent = parent, parent
+			local line = filament(a, b, color, width)
+			line.CurveSize0, line.CurveSize1, line.Segments = half.Y * 0.32, half.X * 0.32, 8
+			line.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.16, 0.5),
+				NumberSequenceKeypoint.new(0.82, 0.5),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			table.insert(lines, line)
+		end
 	end
 	return lines
-end
-local function detail(data: any)
-	local p = data.proxy
-	data.details = {}
-	local function add(
-		name: string,
-		size: Vector3,
-		offset: CFrame,
-		color: Color3,
-		shape: Enum.PartType?
-	)
-		local d = cosmetic(name, size, color)
-		d.Material, d.Shape = Enum.Material.Metal, shape or Enum.PartType.Block
-		d.Parent = p
-		table.insert(data.details, { part = d, offset = offset })
-	end
-	if p:IsA("Part") and p.Shape == Enum.PartType.Block then
-		-- Authored hardware keeps plain plates legible as industrial ammunition.
-		local size = p.Size
-		for _, side in { -1, 1 } do
-			add(
-				"Recessed fastener",
-				Vector3.new(0.09, 0.14, 0.14),
-				CFrame.new(side * size.X * 0.28, size.Y * 0.24, size.Z / 2 + 0.02)
-					* CFrame.Angles(0, math.pi / 2, 0),
-				Color3.fromRGB(49, 61, 65),
-				Enum.PartType.Cylinder
-			)
-		end
-		add(
-			"Broken reinforcement rib",
-			Vector3.new(math.max(0.12, size.X * 0.65), 0.07, 0.08),
-			CFrame.new(-size.X * 0.08, -size.Y * 0.25, size.Z / 2 + 0.025)
-				* CFrame.Angles(0, 0, 0.08),
-			Color3.fromRGB(100, 111, 112),
-			nil
-		)
-	elseif data.heavy and p:IsA("Part") and p.Shape == Enum.PartType.Cylinder then
-		add(
-			"Flywheel hub",
-			Vector3.new(p.Size.X * 0.22, p.Size.Y * 0.36, p.Size.Z * 0.36),
-			CFrame.new(p.Size.X * 0.52, 0, 0),
-			Color3.fromRGB(64, 76, 81),
-			Enum.PartType.Cylinder
-		)
-	end
 end
 local function track(metal: BasePart, actor: Player, tier: number): any
 	if tracked[metal] then
@@ -266,16 +222,20 @@ local function track(metal: BasePart, actor: Player, tier: number): any
 		state = "pull",
 	}
 	tracked[metal] = data
-	data.bands = storageField(proxy, profile.color)
+	data.bands = cradle(proxy, profile.color, 1.08, 0.018)
+	if data.heavy then
+		for _, line in cradle(proxy, amber, 1.34, 0.028) do
+			table.insert(data.bands, line)
+		end
+	end
 	data.trail = trail(proxy, if data.heavy then 0.22 else 0.1, profile.color, profile.trailLife)
 	data.coreTrail = trail(proxy, 0.025, white, 0.075)
 	data.motes = {}
-	for _ = 1, 2 do
+	for _ = 1, (if data.heavy then 4 else 2) do
 		local p = cosmetic("Containment charge", Vector3.one * 0.035, white)
 		p.Shape, p.Material, p.Parent = Enum.PartType.Ball, Enum.Material.Neon, proxy
 		table.insert(data.motes, p)
 	end
-	detail(data)
 	metal.LocalTransparencyModifier = 1
 	return data
 end
