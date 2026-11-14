@@ -42281,11 +42281,11 @@ YzdmMWM0NDRl</BinaryString>
         <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
         <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003e7</UniqueId>
       </Properties>
-      <Item class="Folder" referent="RBX5c8224bbbfeb449fa54abc9803c51f11">
+      <Item class="Folder" referent="RBXa8be9dc0b019406286b258851cb168fb">
         <Properties>
           <string name="Name">GravityFoundryV2Client</string>
         </Properties>
-        <Item class="LocalScript" referent="RBX91d079ee1e494a2cb14911bd983f6e83">
+        <Item class="LocalScript" referent="RBX044e6d191fc2442dbce832d7cd073438">
           <Properties>
             <string name="Name">CombatCamera</string>
             <string name="Source"><![CDATA[--!strict
@@ -42366,7 +42366,7 @@ RunService:BindToRenderStep(
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBXc85d48a58d354b0b8aae7cefb72ef28c">
+        <Item class="ModuleScript" referent="RBXa51bba08d68c44589b5b46bf331a2aea">
           <Properties>
             <string name="Name">Instrument</string>
             <string name="Source"><![CDATA[--!strict
@@ -42453,7 +42453,7 @@ return UI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBXc7541488a9f947df878fe33be634f288">
+        <Item class="ModuleScript" referent="RBXfe6db682b6f441cba4d0c97f7d2b0184">
           <Properties>
             <string name="Name">MagneticFX</string>
             <string name="Source"><![CDATA[--!strict
@@ -43113,7 +43113,7 @@ return FX
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX6c980c8ee864481e8e5e0fbf164bd70a">
+        <Item class="LocalScript" referent="RBX22a46f01905e45ba95a77c0794cafabb">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[--!strict
@@ -44209,7 +44209,7 @@ remote:FireServer("state")
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX143212d977f04064a3d6e09978ad1827">
+        <Item class="ModuleScript" referent="RBX6289f0853bfc4e8680348e31c0d9f259">
           <Properties>
             <string name="Name">Objectives</string>
             <string name="Source"><![CDATA[--!strict
@@ -44245,6 +44245,18 @@ function Objectives.describe(
 				"EQUIP INDUCTION",
 				"Fit Induction at the nearby Forge to pull heavy regulators.",
 				"Lane maintenance Forge"
+		end
+		if not s.baffleRemoved then
+			return 8,
+				"OPEN THE HEAVY BAFFLE",
+				"Induction online. Hold E on the heavy baffle: open the route and store its metal.",
+				"Heavy separator baffle"
+		end
+		if not s.relaysCleared then
+			return 8,
+				"BREAK THE SECURITY INTERLOCK",
+				"Load three pieces, aim at the Sentry group and use R / Volley. Single launches also work.",
+				"Interlock Sentry"
 		end
 		return 8,
 			"DISABLE THE SEPARATOR WARDEN",
@@ -44308,7 +44320,7 @@ return Objectives
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX74334177e7c340419bf26bfc73f4ad6f">
+        <Item class="LocalScript" referent="RBX475b0e077ee64d2fab06dcf7a2c3d57b">
           <Properties>
             <string name="Name">Presentation</string>
             <string name="Source"><![CDATA[--!strict
@@ -44826,11 +44838,11 @@ end)
       <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
       <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003c0</UniqueId>
     </Properties>
-    <Item class="Folder" referent="RBXf02ae8d54e2b402e81876763e2414646">
+    <Item class="Folder" referent="RBX8778753d93b84b118b06401e04c9fde3">
       <Properties>
         <string name="Name">GravityFoundryShared</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBX433d0e7ed50f4c6da84f70421b727883">
+      <Item class="ModuleScript" referent="RBX2725ce17132746828f601b00db16a0ee">
         <Properties>
           <string name="Name">Gear</string>
           <string name="Source"><![CDATA[--!strict
@@ -45084,7 +45096,7 @@ return Gear
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXecb8a8c5c9f6487a9e01a900902c8733">
+      <Item class="ModuleScript" referent="RBX930b026c20be4c209dfdafe2db3b415c">
         <Properties>
           <string name="Name">MagneticProfiles</string>
           <string name="Source"><![CDATA[--!strict
@@ -45128,7 +45140,7 @@ return Profiles
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX95c0c4230c5643338c3e85106d673f9a">
+      <Item class="ModuleScript" referent="RBXf447d658385040539ce0a6940babb658">
         <Properties>
           <string name="Name">Motion</string>
           <string name="Source"><![CDATA[--!strict
@@ -45262,7 +45274,7 @@ return Motion
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX8421c95ddb994b5aa116a1b969186d39">
+      <Item class="ModuleScript" referent="RBX641e96704c5540f4b56f6558150f4456">
         <Properties>
           <string name="Name">Targeting</string>
           <string name="Source"><![CDATA[--!strict
@@ -50083,11 +50095,11 @@ ZXNoIHRyYW5zZm9ybXM=]]></BinaryString>
       <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
       <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003c1</UniqueId>
     </Properties>
-    <Item class="Folder" referent="RBX945adf91beb7407a881e53f5a071c5d1">
+    <Item class="Folder" referent="RBX68d473f5180b4e1ba0a2184c7ef73b0b">
       <Properties>
         <string name="Name">GravityFoundryV2Server</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBX843518cb212a4394a88959f40a4a667a">
+      <Item class="ModuleScript" referent="RBX79d5267b0ff74126823a1421e8b890a3">
         <Properties>
           <string name="Name">Combat</string>
           <string name="Source"><![CDATA[--!strict
@@ -50102,7 +50114,7 @@ return Combat
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX508a0001493945f3b1842bb71c4b541c">
+      <Item class="ModuleScript" referent="RBXe9b8d3bec40a433ebe7ea12a00098aa9">
         <Properties>
           <string name="Name">Contract</string>
           <string name="Source"><![CDATA[--!strict
@@ -50124,6 +50136,8 @@ function Contract.build(
 	local self: any = {
 		stage = 0,
 		feedRestored = false,
+		baffleRemoved = false,
+		relaysCleared = false,
 		securityCleared = false,
 		routeOpen = false,
 		cycle = 1,
@@ -50483,10 +50497,34 @@ function Contract.build(
 		table.insert(self.enemies, e)
 		return e
 	end
+	local relays = {}
+	for i = 1, 3 do
+		local e =
+			makeEnemy("Interlock Sentry " .. i, Vector3.new((i - 2) * 5, 3.2, -120), 36, "gunner")
+		table.insert(relays, e)
+	end
 	local carrier = makeEnemy("Shield Carrier", Vector3.new(3, 3.2, -78), 144, "carrier")
 	local gunner = makeEnemy("Loading Sentry", Vector3.new(-12, 4, -90), 108, "gunner")
 	local boss = makeEnemy("Separator Warden", Vector3.new(0, 6, -148), 432, "warden")
 	self.boss = boss
+	local baffle = source("Heavy separator baffle", "mission:baffle", Vector3.new(0, 3, -100), true)
+	baffle.Shape, baffle.Size, baffle.CanCollide =
+		Enum.PartType.Block, Vector3.new(11, 6, 0.8), true
+	baffle:SetAttribute("OneShotSource", true)
+	baffle:SetAttribute("CombatSupply", nil)
+	label(baffle, "HEAVY BAFFLE / INDUCTION REQUIRED\nREMOVE TO OPEN SEPARATOR", 45)
+	function self.volleyTarget(aim: Vector3, index: number): Vector3
+		if not self.baffleRemoved or self.relaysCleared then
+			return aim
+		end
+		local live = {}
+		for _, e in relays do
+			if e.hp > 0 and (aim - e.hull.Position).Magnitude < 16 then
+				table.insert(live, e.hull.Position)
+			end
+		end
+		return if #live > 0 then live[(index - 1) % #live + 1] else aim
+	end
 	-- Two independent regulator functions, a fixed industrial assembly, no ragdoll.
 	for _, side in { -1, 1 } do
 		shape(
@@ -50625,6 +50663,13 @@ function Contract.build(
 		rewardCrew("lane", 180, 0)
 	end)
 	function self.extract(p: BasePart): boolean
+		if p == baffle then
+			if not self.routeOpen or self.baffleRemoved then
+				return false
+			end
+			self.baffleRemoved = true
+			return true
+		end
 		if p == coupling then
 			if not self.started or self.feedRestored then
 				return false
@@ -50679,7 +50724,8 @@ function Contract.build(
 					e.hp <= 0
 					or not self.started
 					or not self.feedRestored
-					or (e == boss and not self.routeOpen)
+					or (e == boss and (not self.routeOpen or not self.relaysCleared))
+					or (e ~= boss and e ~= carrier and e ~= gunner and not self.baffleRemoved)
 				then
 					return true, 0, "SECURITY LOCKED"
 				end
@@ -50717,6 +50763,13 @@ function Contract.build(
 						e.warning:Destroy()
 						e.warning = nil
 					end
+					local allDown = true
+					for _, relay in relays do
+						if relay.hp > 0 then
+							allDown = false
+						end
+					end
+					self.relaysCleared = allDown
 					e.deadAt = now
 					e.windup = 0
 					for _, c in e.components do
@@ -50729,7 +50782,7 @@ function Contract.build(
 						prompt.ObjectText = "Warden disabled • claim facility reward"
 						prompt.Enabled = true
 						terminalText.Text = "WARDEN DISABLED\nF / RESTART THE SEPARATOR"
-					elseif carrier.hp == 0 and gunner.hp == 0 then
+					elseif (e == carrier or e == gunner) and carrier.hp == 0 and gunner.hp == 0 then
 						self.securityCleared = true
 						kitPrompt.Enabled = true
 						kitLabel.Text = "SECURITY DISABLED / F TO RECOVER KIT"
@@ -50763,6 +50816,9 @@ function Contract.build(
 			end
 			self.cycle += 1
 			self.routeOpen, self.feedRestored, self.securityCleared = false, false, false
+			self.baffleRemoved, self.relaysCleared = false, false
+			baffle:SetAttribute("Depleted", false)
+			baffle.Transparency, baffle.CanQuery, baffle.CanCollide = 0, true, true
 			coupling:SetAttribute("Depleted", false)
 			coupling.Transparency, coupling.CanQuery = 0, true
 			feedLabel.Text = "HOLD E / REMOVE FEED JAM"
@@ -50863,6 +50919,7 @@ function Contract.build(
 			local boundary = if not self.started
 				then -57
 				elseif not self.laneCleared or not owns then -103
+				elseif not self.baffleRemoved then -104
 				else nil
 			local r = alive(p)
 			if boundary and r and r.Position.Z < boundary then
@@ -50914,15 +50971,21 @@ function Contract.build(
 		end
 		for _, e in self.enemies do
 			local enabled = if e == boss
-				then self.routeOpen
-				else self.feedRestored and not self.securityCleared
+				then self.routeOpen and self.baffleRemoved and self.relaysCleared
+				elseif e == carrier or e == gunner then self.feedRestored
+					and not self.securityCleared
+				else self.routeOpen and self.baffleRemoved and not self.relaysCleared
 			local target: BasePart? = nil
 			for _, p in Players:GetPlayers() do
 				local r = alive(p)
 				if
 					r
-					and r.Position.Z < (if e == boss then -105 else -57)
-					and r.Position.Z > (if e == boss then -158 else -103)
+					and r.Position.Z < (if e == boss or (e ~= carrier and e ~= gunner)
+						then -105
+						else -57)
+					and r.Position.Z > (if e == boss or (e ~= carrier and e ~= gunner)
+						then -158
+						else -103)
 					and Combat.clear(e.eye.Position, r.Position, { e.model, p.Character :: Model })
 				then
 					if
@@ -51065,7 +51128,7 @@ return Contract
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXab45c76893544f2683b965e4f24d03ac">
+      <Item class="ModuleScript" referent="RBX61be8a7c98e1428da1e2c5110798cdfe">
         <Properties>
           <string name="Name">Dressing</string>
           <string name="Source"><![CDATA[--!strict
@@ -51513,7 +51576,7 @@ return Dressing
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX608391f2c0454bf9a4df1798fd7f6a64">
+      <Item class="ModuleScript" referent="RBX8d2f6a03268344539d436b96de1fc5c1">
         <Properties>
           <string name="Name">Economy</string>
           <string name="Source"><![CDATA[--!strict
@@ -51567,7 +51630,7 @@ return Economy
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Script" referent="RBXe78837d87ce1499597b1819536a1ffbf">
+      <Item class="Script" referent="RBX23caef3353f649f5ac4f4e09244fe291">
         <Properties>
           <string name="Name">Main</string>
           <token name="RunContext">0</token>
@@ -51852,6 +51915,8 @@ local function sync(p: Player, message: string?, reward: any?)
 		feedRestored = if contract then contract.feedRestored else false,
 		securityCleared = if contract then contract.securityCleared else false,
 		routeOpen = if contract then contract.routeOpen else false,
+		baffleRemoved = if contract then contract.baffleRemoved else false,
+		relaysCleared = if contract then contract.relaysCleared else false,
 		equipped = s.equipped,
 		forge = s.forge,
 		nearForge = nearForge(p),
@@ -52555,8 +52620,8 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			local batch = s.held
 			s.held = {}
 			s.lastLaunch = os.clock()
-			for _, metal in batch do
-				launchMetal(p, s, currentRoot, metal, aim, true)
+			for index, metal in batch do
+				launchMetal(p, s, currentRoot, metal, contract.volleyTarget(aim, index), true)
 			end
 			sync(p, "MAGNETIC VOLLEY • " .. #batch .. " pieces released")
 		end)
@@ -52808,7 +52873,7 @@ end)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXde87bdd2c5f74846bd0e643c089bcfa1">
+      <Item class="ModuleScript" referent="RBXfcc0eb5e357a4b829e10844d49b5fceb">
         <Properties>
           <string name="Name">Processing</string>
           <string name="Source"><![CDATA[--!strict
@@ -52926,7 +52991,7 @@ return Processing
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX80851d6e5db54443ae3f128314717f9e">
+      <Item class="ModuleScript" referent="RBXf4817d9a178442daadeab0743ac9bc17">
         <Properties>
           <string name="Name">Scavenger</string>
           <string name="Source"><![CDATA[--!strict
@@ -53062,7 +53127,7 @@ return Scavenger
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXb75a40c3de854f3e8a5aa182597a05a8">
+      <Item class="ModuleScript" referent="RBX3adb9da2909141779de930b984b4605b">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict

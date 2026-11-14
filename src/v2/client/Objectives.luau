@@ -32,6 +32,18 @@ function Objectives.describe(
 				"Fit Induction at the nearby Forge to pull heavy regulators.",
 				"Lane maintenance Forge"
 		end
+		if not s.baffleRemoved then
+			return 8,
+				"OPEN THE HEAVY BAFFLE",
+				"Induction online. Hold E on the heavy baffle: open the route and store its metal.",
+				"Heavy separator baffle"
+		end
+		if not s.relaysCleared then
+			return 8,
+				"BREAK THE SECURITY INTERLOCK",
+				"Load three pieces, aim at the Sentry group and use R / Volley. Single launches also work.",
+				"Interlock Sentry"
+		end
 		return 8,
 			"DISABLE THE SEPARATOR WARDEN",
 			"Heavy hits interrupt. Pull exposed regulators to disable its shield or wide press.",

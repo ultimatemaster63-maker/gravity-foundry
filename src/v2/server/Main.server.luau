@@ -279,6 +279,8 @@ local function sync(p: Player, message: string?, reward: any?)
 		feedRestored = if contract then contract.feedRestored else false,
 		securityCleared = if contract then contract.securityCleared else false,
 		routeOpen = if contract then contract.routeOpen else false,
+		baffleRemoved = if contract then contract.baffleRemoved else false,
+		relaysCleared = if contract then contract.relaysCleared else false,
 		equipped = s.equipped,
 		forge = s.forge,
 		nearForge = nearForge(p),
@@ -982,8 +984,8 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			local batch = s.held
 			s.held = {}
 			s.lastLaunch = os.clock()
-			for _, metal in batch do
-				launchMetal(p, s, currentRoot, metal, aim, true)
+			for index, metal in batch do
+				launchMetal(p, s, currentRoot, metal, contract.volleyTarget(aim, index), true)
 			end
 			sync(p, "MAGNETIC VOLLEY • " .. #batch .. " pieces released")
 		end)

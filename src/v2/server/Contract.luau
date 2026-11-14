@@ -17,6 +17,8 @@ function Contract.build(
 	local self: any = {
 		stage = 0,
 		feedRestored = false,
+		baffleRemoved = false,
+		relaysCleared = false,
 		securityCleared = false,
 		routeOpen = false,
 		cycle = 1,
@@ -376,10 +378,34 @@ function Contract.build(
 		table.insert(self.enemies, e)
 		return e
 	end
+	local relays = {}
+	for i = 1, 3 do
+		local e =
+			makeEnemy("Interlock Sentry " .. i, Vector3.new((i - 2) * 5, 3.2, -120), 36, "gunner")
+		table.insert(relays, e)
+	end
 	local carrier = makeEnemy("Shield Carrier", Vector3.new(3, 3.2, -78), 144, "carrier")
 	local gunner = makeEnemy("Loading Sentry", Vector3.new(-12, 4, -90), 108, "gunner")
 	local boss = makeEnemy("Separator Warden", Vector3.new(0, 6, -148), 432, "warden")
 	self.boss = boss
+	local baffle = source("Heavy separator baffle", "mission:baffle", Vector3.new(0, 3, -100), true)
+	baffle.Shape, baffle.Size, baffle.CanCollide =
+		Enum.PartType.Block, Vector3.new(11, 6, 0.8), true
+	baffle:SetAttribute("OneShotSource", true)
+	baffle:SetAttribute("CombatSupply", nil)
+	label(baffle, "HEAVY BAFFLE / INDUCTION REQUIRED\nREMOVE TO OPEN SEPARATOR", 45)
+	function self.volleyTarget(aim: Vector3, index: number): Vector3
+		if not self.baffleRemoved or self.relaysCleared then
+			return aim
+		end
+		local live = {}
+		for _, e in relays do
+			if e.hp > 0 and (aim - e.hull.Position).Magnitude < 16 then
+				table.insert(live, e.hull.Position)
+			end
+		end
+		return if #live > 0 then live[(index - 1) % #live + 1] else aim
+	end
 	-- Two independent regulator functions, a fixed industrial assembly, no ragdoll.
 	for _, side in { -1, 1 } do
 		shape(
@@ -518,6 +544,13 @@ function Contract.build(
 		rewardCrew("lane", 180, 0)
 	end)
 	function self.extract(p: BasePart): boolean
+		if p == baffle then
+			if not self.routeOpen or self.baffleRemoved then
+				return false
+			end
+			self.baffleRemoved = true
+			return true
+		end
 		if p == coupling then
 			if not self.started or self.feedRestored then
 				return false
@@ -572,7 +605,8 @@ function Contract.build(
 					e.hp <= 0
 					or not self.started
 					or not self.feedRestored
-					or (e == boss and not self.routeOpen)
+					or (e == boss and (not self.routeOpen or not self.relaysCleared))
+					or (e ~= boss and e ~= carrier and e ~= gunner and not self.baffleRemoved)
 				then
 					return true, 0, "SECURITY LOCKED"
 				end
@@ -610,6 +644,13 @@ function Contract.build(
 						e.warning:Destroy()
 						e.warning = nil
 					end
+					local allDown = true
+					for _, relay in relays do
+						if relay.hp > 0 then
+							allDown = false
+						end
+					end
+					self.relaysCleared = allDown
 					e.deadAt = now
 					e.windup = 0
 					for _, c in e.components do
@@ -622,7 +663,7 @@ function Contract.build(
 						prompt.ObjectText = "Warden disabled • claim facility reward"
 						prompt.Enabled = true
 						terminalText.Text = "WARDEN DISABLED\nF / RESTART THE SEPARATOR"
-					elseif carrier.hp == 0 and gunner.hp == 0 then
+					elseif (e == carrier or e == gunner) and carrier.hp == 0 and gunner.hp == 0 then
 						self.securityCleared = true
 						kitPrompt.Enabled = true
 						kitLabel.Text = "SECURITY DISABLED / F TO RECOVER KIT"
@@ -656,6 +697,9 @@ function Contract.build(
 			end
 			self.cycle += 1
 			self.routeOpen, self.feedRestored, self.securityCleared = false, false, false
+			self.baffleRemoved, self.relaysCleared = false, false
+			baffle:SetAttribute("Depleted", false)
+			baffle.Transparency, baffle.CanQuery, baffle.CanCollide = 0, true, true
 			coupling:SetAttribute("Depleted", false)
 			coupling.Transparency, coupling.CanQuery = 0, true
 			feedLabel.Text = "HOLD E / REMOVE FEED JAM"
@@ -756,6 +800,7 @@ function Contract.build(
 			local boundary = if not self.started
 				then -57
 				elseif not self.laneCleared or not owns then -103
+				elseif not self.baffleRemoved then -104
 				else nil
 			local r = alive(p)
 			if boundary and r and r.Position.Z < boundary then
@@ -807,15 +852,21 @@ function Contract.build(
 		end
 		for _, e in self.enemies do
 			local enabled = if e == boss
-				then self.routeOpen
-				else self.feedRestored and not self.securityCleared
+				then self.routeOpen and self.baffleRemoved and self.relaysCleared
+				elseif e == carrier or e == gunner then self.feedRestored
+					and not self.securityCleared
+				else self.routeOpen and self.baffleRemoved and not self.relaysCleared
 			local target: BasePart? = nil
 			for _, p in Players:GetPlayers() do
 				local r = alive(p)
 				if
 					r
-					and r.Position.Z < (if e == boss then -105 else -57)
-					and r.Position.Z > (if e == boss then -158 else -103)
+					and r.Position.Z < (if e == boss or (e ~= carrier and e ~= gunner)
+						then -105
+						else -57)
+					and r.Position.Z > (if e == boss or (e ~= carrier and e ~= gunner)
+						then -158
+						else -103)
 					and Combat.clear(e.eye.Position, r.Position, { e.model, p.Character :: Model })
 				then
 					if
