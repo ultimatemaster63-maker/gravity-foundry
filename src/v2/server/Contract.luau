@@ -1,6 +1,7 @@
 --!strict
 -- One authored, session-only contract. All component claims and damage stay here.
 local Contract = {}
+local Combat = require(script.Parent.Combat)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
@@ -527,6 +528,10 @@ function Contract.build(
 				e.hitAt = now
 				e.model:SetAttribute("Health", e.hp)
 				if e.hp == 0 then
+					if e.warning then
+						e.warning:Destroy()
+						e.warning = nil
+					end
 					e.deadAt = now
 					e.windup = 0
 					for _, c in e.components do
@@ -611,13 +616,19 @@ function Contract.build(
 		end
 	end)
 	local function attack(e: any, target: Vector3, now: number)
-		e.windup = now + (if e == boss then 1.4 else 1.2)
+		e.shots += 1
+		e.windup = now + (if e == boss then 1.15 else if e == carrier then 1.0 else 0.85)
 		e.target = target
 		e.attackCycle = self.cycle
 		local warning = shape(
 			"Committed machine attack",
 			Vector3.new(
-				if e == carrier then 5 else 7,
+				if e == carrier
+					then 8
+					elseif e == boss and e.shots % 2 == 0 and not e.components[1].part:GetAttribute(
+						"Depleted"
+					) then 19
+					else 8,
 				0.06,
 				if e == boss and not e.components[2].part:GetAttribute("Depleted") then 15 else 7
 			),
@@ -700,6 +711,7 @@ function Contract.build(
 					r
 					and r.Position.Z < (if e == boss then -105 else -57)
 					and r.Position.Z > (if e == boss then -158 else -103)
+					and Combat.clear(e.eye.Position, r.Position, { e.model, p.Character :: Model })
 				then
 					if
 						not target
@@ -713,6 +725,15 @@ function Contract.build(
 			if e == carrier and target and e.hp > 0 and now > e.stagger and e.windup == 0 then
 				local dz = math.clamp(target.Position.Z - e.base.Position.Z, -dt * 2.2, dt * 2.2)
 				e.base = CFrame.new(3, e.base.Y, math.clamp(e.base.Z + dz, -90, -69))
+			end
+			if target and e.hp > 0 and e.windup == 0 and now > e.stagger then
+				local flat = Vector3.new(target.Position.X, e.base.Y, target.Position.Z)
+				if (flat - e.base.Position).Magnitude > 0.1 then
+					e.base = e.base:Lerp(
+						CFrame.lookAt(e.base.Position, flat) * CFrame.Angles(0, math.pi, 0),
+						1 - math.exp(-4 * dt)
+					)
+				end
 			end
 			local fall = if e.hp <= 0 then math.clamp((now - e.deadAt) / 0.7, 0, 1) else 0
 			local kick = math.exp(-math.max(0, now - e.hitAt) * 12)
@@ -768,8 +789,8 @@ function Contract.build(
 			end
 			if e.windup > 0 and now >= e.windup then
 				e.windup = 0
-				e.recovery = now + 2.5
-				e.nextAttack = now + (if e == boss then 2.8 else 3.2)
+				e.recovery = now + (if e == boss then 1.65 else 1.45)
+				e.nextAttack = now + (if e == boss then 2.1 else if e == carrier then 2.4 else 1.8)
 				local warning = e.warning
 				if warning and warning.Parent then
 					for _, p in Players:GetPlayers() do
@@ -781,18 +802,13 @@ function Contract.build(
 								and math.abs(delta.Z) < warning.Size.Z / 2
 								and math.abs(delta.Y) < 6
 							then
-								local params = RaycastParams.new()
-								local ignore: { Instance } = { e.model, warning }
-								for _, mounted in e.components do
-									table.insert(ignore, mounted.part)
-								end
-								params.FilterDescendantsInstances = ignore
-								local ray = workspace:Raycast(
-									e.eye.Position,
-									r.Position - e.eye.Position,
-									params
-								)
-								if not ray or ray.Instance:IsDescendantOf(p.Character) then
+								if
+									Combat.clear(
+										e.eye.Position,
+										r.Position,
+										{ e.model, p.Character :: Model }
+									)
+								then
 									(p.Character:FindFirstChildOfClass("Humanoid") :: Humanoid):TakeDamage(
 										if e == boss then 24 else 14
 									)

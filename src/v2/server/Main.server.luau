@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local Combat = require(script.Parent.Combat)
 local Economy = require(script.Parent.Economy)
 local Scavenger = require(script.Parent.Scavenger)
 local Gear = require(game.ReplicatedStorage.GravityFoundryShared.Gear)
@@ -208,7 +209,7 @@ for _, side in { -1, 1 } do
 		Enum.PartType.Cylinder
 	)
 end
-local enemyHP, enemyGeneration, respawnAt = 72, 1, 0
+local enemyHP, enemyGeneration, respawnAt = 108, 1, 0
 local enemyHitAt, defeatedAt, aimUntil = -10, -10, 0
 local enemyAim: Vector3? = nil
 local sentryYaw, sentryFiredAt = 0, -10
@@ -1059,7 +1060,7 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 	end
 	if enemyHP == 0 and now >= respawnAt and not processing.released then
-		enemyHP = 72
+		enemyHP = 108
 		enemyGeneration += 1
 		for _, v in enemy:GetChildren() do
 			if v:IsA("BasePart") then
@@ -1068,7 +1069,12 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 		end
 	end
-	local pos = enemyOrigin + Vector3.new(0, math.sin(now * 1.8) * 0.12, 0)
+	local pos = enemyOrigin
+		+ Vector3.new(
+			if now < aimUntil then 0 else math.sin(now * 0.6) * 2.5,
+			math.sin(now * 1.8) * 0.12,
+			0
+		)
 	local angle = math.sin(now * 0.65) * 0.15
 	local charge = 0
 	if enemyAim and now < aimUntil then
@@ -1110,9 +1116,9 @@ RunService.Heartbeat:Connect(function(dt)
 		if enemyHP == 0 then "defeated" elseif now < aimUntil then "committed attack" else "scan"
 	)
 	enemy:SetAttribute("Health", enemyHP)
-	if enemyHP > 0 and now >= staggerUntil and now - lastAttack > 4 then
+	if enemyHP > 0 and now >= staggerUntil and now - lastAttack > 2.6 then
 		local victim: Player? = nil
-		local distance = 24
+		local distance = 46
 		for p in states do
 			local r = root(p)
 			if
@@ -1121,10 +1127,7 @@ RunService.Heartbeat:Connect(function(dt)
 				and r.Position.Z < -10
 				and (r.Position - hull.Position).Magnitude < distance
 			then
-				local params = RaycastParams.new()
-				params.FilterDescendantsInstances = { enemy }
-				local h = workspace:Raycast(hull.Position, r.Position - hull.Position, params)
-				if h and p.Character and h.Instance:IsDescendantOf(p.Character) then
+				if Combat.clear(eye.Position, r.Position, { enemy, p.Character :: Model }) then
 					victim = p
 					distance = (r.Position - hull.Position).Magnitude
 				end
@@ -1138,7 +1141,7 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 			local locked = r.Position
 			enemyAim, aimUntil = locked, now + 1.7
-			local origin = hull.Position
+			local origin = eye.Position
 			eye.Color = Color3.fromRGB(215, 165, 75)
 			local line = part(
 				"Sentry committed aim",
@@ -1152,7 +1155,7 @@ RunService.Heartbeat:Connect(function(dt)
 			line.CanTouch = false
 			local warning = part(
 				"Sentry impact warning",
-				Vector3.new(0.06, 6, 6),
+				Vector3.new(0.06, 9, 9),
 				CFrame.new(locked.X, -0.38, locked.Z) * CFrame.Angles(0, 0, math.pi / 2),
 				Color3.fromRGB(225, 160, 65),
 				Enum.Material.Neon
@@ -1169,19 +1172,20 @@ RunService.Heartbeat:Connect(function(dt)
 				end
 				sentryFiredAt = os.clock()
 				local rr = root(victim :: Player)
-				if rr and rr.Position.Z < -10 and (rr.Position - locked).Magnitude < 3 then
-					local params = RaycastParams.new()
-					params.FilterDescendantsInstances = { enemy }
-					local hit = workspace:Raycast(origin, rr.Position - origin, params)
+				if
+					rr
+					and rr.Position.Z < -10
+					and Vector2.new(rr.Position.X - locked.X, rr.Position.Z - locked.Z).Magnitude < 4.5
+					and math.abs(rr.Position.Y - locked.Y) < 6
+				then
 					if
-						hit
-						and victim
+						victim
 						and victim.Character
-						and hit.Instance:IsDescendantOf(victim.Character)
+						and Combat.clear(origin, rr.Position, { enemy, victim.Character })
 					then
 						local hum = victim.Character:FindFirstChildOfClass("Humanoid")
 						if hum then
-							hum:TakeDamage(15)
+							hum:TakeDamage(18)
 						end
 					end
 				end
