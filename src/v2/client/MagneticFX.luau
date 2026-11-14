@@ -99,15 +99,12 @@ local function viewmodel()
 		if p:IsA("BasePart") then
 			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow =
 				true, false, false, false, false
-			table.insert(
-				pieces,
-				{
-					part = p,
-					offset = pivot:ToObjectSpace(p.CFrame),
-					color = p.Color,
-					material = p.Material,
-				}
-			)
+			table.insert(pieces, {
+				part = p,
+				offset = pivot:ToObjectSpace(p.CFrame),
+				color = p.Color,
+				material = p.Material,
+			})
 		end
 	end
 	model.Parent = folder
@@ -361,14 +358,12 @@ function FX.impact(event: any)
 		shard.Material, shard.CFrame = Enum.Material.Neon, CFrame.lookAt(pos, pos + direction)
 		local streak = trail(shard, 0.025, amber, 0.09)
 		streak.Enabled = true
-		TweenService:Create(
-			shard,
-			TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{
+		TweenService
+			:Create(shard, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 				Position = pos + direction * (if event.heavy then 3.4 else 2) - Vector3.yAxis * 0.5,
 				Transparency = 1,
-			}
-		):Play()
+			})
+			:Play()
 		Debris:AddItem(shard, 0.42)
 	end
 	if event.disabled then
@@ -380,15 +375,11 @@ function FX.impact(event: any)
 				Color3.fromRGB(57, 73, 79)
 			)
 			chip.Material, chip.Position = Enum.Material.Metal, pos
-			TweenService:Create(
-				chip,
-				TweenInfo.new(0.4),
-				{
-					CFrame = CFrame.new(pos + normal * 1.8 + Vector3.new(i - 2, -0.9, 0))
-						* CFrame.Angles(i, i * 2, 1),
-					Transparency = 1,
-				}
-			):Play()
+			TweenService:Create(chip, TweenInfo.new(0.4), {
+				CFrame = CFrame.new(pos + normal * 1.8 + Vector3.new(i - 2, -0.9, 0))
+					* CFrame.Angles(i, i * 2, 1),
+				Transparency = 1,
+			}):Play()
 			Debris:AddItem(chip, 0.45)
 		end
 	end
@@ -473,14 +464,10 @@ local function reconcile()
 			if actor then
 				local data = track(metal, actor, metal:GetAttribute("EquipmentTier") or 1)
 				if data and metal:GetAttribute("Launched") then
-					launch(
-						data,
-						metal,
-						{
-							target = metal:GetAttribute("FlightTarget"),
-							time = metal:GetAttribute("FlightAt"),
-						}
-					)
+					launch(data, metal, {
+						target = metal:GetAttribute("FlightTarget"),
+						time = metal:GetAttribute("FlightAt"),
+					})
 				end
 			end
 		end

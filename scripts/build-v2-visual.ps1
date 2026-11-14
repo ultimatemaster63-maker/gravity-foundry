@@ -35,6 +35,11 @@ try {
     if (!$quay -or !$template -or !$display) { throw 'Canonical build is missing authored art or fitted equipment' }
     if ($template.SelectNodes(".//Item[@class='MeshPart']").Count -ne 32) { throw 'Rusthand mesh template changed unexpectedly' }
     if (!$display.SelectSingleNode("Item[Properties/string[@name='Name']='Atlas V4']") -or $display.SelectNodes(".//Item[@class='MeshPart']").Count -ne 115) { throw 'Atlas V4 display is missing or incomplete' }
+    # A scenery snapshot may contain an old opt-in runner outside mapped code.
+    # Shipping builds must never auto-play contracts or move the player's character.
+    foreach ($runner in @($scene.SelectNodes("//Item[@class='LocalScript'][Properties/string[@name='Name']='V2Acceptance' or Properties/string[@name='Name']='V2ContractAcceptance']"))) {
+        $null = $runner.ParentNode.RemoveChild($runner)
+    }
     if ($StudioAcceptance -or $ContractAcceptance) {
         $client = $scene.SelectSingleNode("/roblox/Item[@class='StarterPlayer']//Item[Properties/string[@name='Name']='GravityFoundryV2Client']")
         # Both switches use the current contract flow; the older Ferrite-ammunition

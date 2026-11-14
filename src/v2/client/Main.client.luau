@@ -475,7 +475,7 @@ local volleyButton = UI.button(
 	gui,
 	UDim2.fromOffset(224, 44),
 	UDim2.new(0, 24, 1, -132),
-	"Q / MAGNETIC VOLLEY",
+	"R / MAGNETIC VOLLEY",
 	volley
 )
 volleyButton.Visible = false
@@ -488,7 +488,7 @@ CAS:BindAction("V2Volley", function(_, input)
 	return if state and Profiles.get(state.equipped).volley
 		then Enum.ContextActionResult.Sink
 		else Enum.ContextActionResult.Pass
-end, false, Enum.KeyCode.Q, Enum.KeyCode.ButtonX)
+end, false, Enum.KeyCode.R, Enum.KeyCode.ButtonX)
 RunService.RenderStepped:Connect(function()
 	local ability = state and Profiles.get(state.equipped).volley
 	local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -499,7 +499,7 @@ RunService.RenderStepped:Connect(function()
 	local remaining = math.max(0, (state.volleyReadyAt or 0) - workspace:GetServerTimeNow())
 	local key = if UIS:GetLastInputType() == Enum.UserInputType.Gamepad1
 		then "X"
-		else if UIS.TouchEnabled then "TAP" else "Q"
+		else if UIS.TouchEnabled then "TAP" else "R"
 	volleyButton.Text = if state.volleyCharging
 		then "MAGNETIC VOLLEY / CHARGING"
 		elseif remaining > 0 then string.format("VOLLEY / %.1fs", remaining)
