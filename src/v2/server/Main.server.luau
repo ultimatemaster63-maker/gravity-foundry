@@ -49,7 +49,7 @@ prompt.Parent = forge
 local deposits: { any } = {}
 table.insert(
 	deposits,
-	{ part = arena.supply, key = "ammo:recycler", kind = "ammo", amount = 0, regrow = 0.2 }
+	{ part = arena.supply, key = "ammo:recycler", kind = "ammo", amount = 0, regrow = 12 }
 )
 table.insert(
 	deposits,
@@ -269,6 +269,7 @@ local function sync(p: Player, message: string?, reward: any?)
 		stored = #s.held,
 		learnedExtraction = s.learnedExtraction,
 		learnedLaunch = s.learnedLaunch,
+		tutorialStage = s.tutorialStage,
 		capacity = capacity,
 		reach = reach,
 		hits = s.hits,
@@ -332,6 +333,8 @@ contract = require(script.Parent.Contract).build(
 for _, d in contract.sources do
 	table.insert(deposits, d)
 end
+local supplies = require(script.Parent.Supplies).build(part, world, deposits)
+local training = require(script.Parent.Training).build(part, deposits)
 local function equip(p: Player)
 	local s = states[p]
 	local c = p.Character
@@ -368,6 +371,7 @@ local function join(p: Player)
 		droneCooldowns = {},
 		learnedExtraction = false,
 		learnedLaunch = false,
+		tutorialStage = 1,
 		generations = {},
 		lastPull = 0,
 		lastLaunch = 0,
@@ -426,6 +430,14 @@ Players.PlayerRemoving:Connect(function(p)
 	end
 	states[p] = nil
 	participants[p] = nil
+end)
+training.prompt.Triggered:Connect(function(p: Player)
+	local s, rr = states[p], root(p)
+	if s and rr and (rr.Position - training.terminal.Position).Magnitude <= 12 then
+		training.reset()
+		s.tutorialStage = 1
+		sync(p, "MAGNETIC SYSTEM ONLINE • training restarted")
+	end
 end)
 local function openForge(p: Player)
 	if states[p] and states[p].volley then
@@ -497,6 +509,10 @@ local function launchMetal(
 	local destination = if aimedHit then aimedHit.Position else origin + delta.Unit * 90
 	local character = p.Character
 	s.learnedLaunch = true
+	if s.tutorialStage == 2 then
+		s.tutorialStage = 3
+		training.prepareDismantle()
+	end
 	local flightOrigin, flightAt = metal.CFrame, os.clock()
 	local heavy = metal:GetAttribute("MetalClass") == "Heavy"
 	local travel =
@@ -684,6 +700,20 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		end
 		return
 	end
+	if action == "tutorialSkip" then
+		s.tutorialStage = 0
+		sync(p, "Training skipped • replay at the training terminal")
+		return
+	end
+	if action == "tutorialReplay" then
+		if (r.Position - training.terminal.Position).Magnitude > 12 then
+			return
+		end
+		training.reset()
+		s.tutorialStage = 1
+		sync(p, "MAGNETIC SYSTEM ONLINE • training restarted • equipment retained")
+		return
+	end
 	if action == "close" then
 		s.forge = false
 		sync(p)
@@ -810,6 +840,9 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			return
 		end
 		local d = chosen
+		if now < (s.cooldowns[d.key] or 0) then
+			return
+		end
 		local status = Targeting.status(
 			d.part,
 			r.Position,
@@ -817,7 +850,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			s.equipped,
 			#s.held,
 			capacity,
-			now < (s.droneCooldowns[d.key] or 0),
+			now < (s.cooldowns[d.key] or 0),
 			Targeting.visible(d.part, fieldOrigin, p.Character, candidates)
 		)
 		if status ~= "READY" then
@@ -836,16 +869,28 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			sync(p, "Component unavailable")
 			return
 		end
-		if d.part:GetAttribute("OneShotSource") then
+		if d.part:GetAttribute("Component") and s.tutorialStage == 3 then
+			s.tutorialStage = 4
+		end
+		training.extracted(d.part)
+		if d.kind ~= "ferrite" or d.part:GetAttribute("OneShotSource") then
 			d.part:SetAttribute("Depleted", true)
 			d.part.Transparency = 1
 			d.part.CanQuery = false
 			d.part.CanCollide = false
 		end
-		s.droneCooldowns[d.key] = now + d.regrow
+		s.cooldowns[d.key] = now + (if d.kind == "ferrite" then d.regrow else 0)
 		s.generations[d.key] = (s.generations[d.key] or 0) + 1
 		if d.kind ~= "ammo" then
-			Economy.claim(s.ledger, d.key .. ":" .. s.generations[d.key], d.kind, d.amount)
+			Economy.claim(
+				s.ledger,
+				if d.kind == "ferrite" then d.key .. ":" .. s.generations[d.key] else d.key,
+				d.kind,
+				d.amount
+			)
+		end
+		if d.kind ~= "ferrite" then
+			supplies.extracted(d, p, s, capacity, now)
 		end
 		local captured: BasePart? = nil
 		if #s.held < capacity and d.kind ~= "ferrite" then
@@ -904,6 +949,9 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			metal:SetAttribute("SourceKey", d.key)
 			metal:SetAttribute("CapturedAt", workspace:GetServerTimeNow())
 			s.learnedExtraction = true
+			if s.tutorialStage == 1 then
+				s.tutorialStage = 2
+			end
 			s.captures[metal] = { time = now, origin = metal.CFrame }
 			table.insert(s.held, metal)
 			metal:SetAttribute("RailSlot", #s.held)
@@ -914,7 +962,9 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 			p,
 			if d.kind == "ammo"
 				then if d.part:GetAttribute("Component")
-					then d.part.Name .. " REMOVED • MACHINE INTERRUPTED • component stored"
+					then d.part.Name .. (if #s.held >= capacity and not captured
+						then " REMOVED • dropped nearby / recover after launching"
+						else " REMOVED • MACHINE INTERRUPTED • component stored")
 					else "Combat scrap loaded • ammunition only"
 				else if d.kind == "ferrite"
 					then "+" .. d.amount .. " FERRITE • CURRENCY ONLY / NO AMMUNITION"
@@ -994,6 +1044,8 @@ end)
 RunService.Heartbeat:Connect(function(dt)
 	local now = os.clock()
 	contract.step(now, dt)
+	supplies.step(now, dt, states, contract.stage, contract.cycle)
+	training.step(dt)
 	for p, s in states do
 		local r = root(p)
 		if r then

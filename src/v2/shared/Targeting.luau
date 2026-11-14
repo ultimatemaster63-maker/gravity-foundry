@@ -38,7 +38,11 @@ function Targeting.status(
 	if source:GetAttribute("Depleted") then
 		return "RECOVERED"
 	end
-	if stored >= capacity and not source:GetAttribute("CurrencyOnly") then
+	if
+		stored >= capacity
+		and not source:GetAttribute("CurrencyOnly")
+		and not source:GetAttribute("Component")
+	then
 		return "STORAGE FULL"
 	end
 	if cooling then

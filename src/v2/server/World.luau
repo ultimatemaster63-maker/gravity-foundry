@@ -117,19 +117,20 @@ function World.build(): any
 			table.insert(deposits, component)
 		else
 			part(
-				"Deposit bed",
+				"Industrial stock rack",
 				Vector3.new(7, 2, 5),
 				CFrame.new(pos - Vector3.new(0, 1, 0)),
 				steel,
 				Enum.Material.Slate
 			)
 			local p = part(
-				"Metal deposit " .. i,
+				(if i == 2 then "Spare steel panel " else "Broken pipe section ") .. i,
 				Vector3.new(3, 1.2, 2),
 				CFrame.new(pos) * CFrame.Angles(0.2, i * 0.6, 0.15),
 				copper,
 				Enum.Material.CorrodedMetal
 			)
+			p.Shape = if i == 3 then Enum.PartType.Cylinder else Enum.PartType.Block
 			p:SetAttribute("Deposit", true)
 			table.insert(deposits, p)
 		end

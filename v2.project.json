@@ -44,9 +44,17 @@
         "Processing": {
           "$path": "src/v2/server/Processing.luau"
         },
-        "Combat": { "$path": "src/v2/server/Combat.luau" },
+        "Combat": {
+          "$path": "src/v2/server/Combat.luau"
+        },
         "Contract": {
           "$path": "src/v2/server/Contract.luau"
+        },
+        "Supplies": {
+          "$path": "src/v2/server/Supplies.luau"
+        },
+        "Training": {
+          "$path": "src/v2/server/Training.luau"
         }
       }
     },

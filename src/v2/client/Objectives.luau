@@ -2,10 +2,23 @@
 local Objectives = {}
 function Objectives.describe(
 	s: any,
-	aimed: boolean,
+	_aimed: boolean,
 	_launched: boolean,
 	_inFlight: boolean?
 ): (number, string, string, string)
+	local lesson = s.tutorialStage
+	if lesson == 1 then
+		return 21, "PULL METAL", "Pull the steel bracket from its cradle.", "Training steel bracket"
+	end
+	if lesson == 2 then
+		return 22, "LAUNCH METAL", "Aim at the amber target and launch.", "Practice target"
+	end
+	if lesson == 3 then
+		return 23,
+			"DISMANTLE THE RIG",
+			"Pull the exposed regulator. Watch the rotor stop.",
+			"Training regulator"
+	end
 	local stage = s.contractStage or 0
 	if stage == 4 then
 		return 10,
@@ -22,7 +35,7 @@ function Objectives.describe(
 	if stage == 2 then
 		if not s.owned then
 			return 7,
-				"FIT YOUR INDUCTION KIT",
+				"FORGE INDUCTION",
 				"Kit secured. Forge Induction for 180 Salvage at the nearby bench to unlock the gate.",
 				"Lane maintenance Forge"
 		end
@@ -34,7 +47,7 @@ function Objectives.describe(
 		end
 		if not s.baffleRemoved then
 			return 8,
-				"OPEN THE HEAVY BAFFLE",
+				"REMOVE THE HEAVY BARRIER",
 				"Induction online. Hold E on the heavy baffle: open the route and store its metal.",
 				"Heavy separator baffle"
 		end
@@ -52,7 +65,7 @@ function Objectives.describe(
 	if stage == 1 then
 		if not s.feedRestored then
 			return 5,
-				"RESTORE THE LOADING LINE",
+				"PULL THE JAMMED COUPLING",
 				"Hold E: remove the jammed coupling to power the scrap feeds.",
 				"Jammed feed coupling"
 		end
@@ -63,7 +76,7 @@ function Objectives.describe(
 				"Induction kit locker"
 		end
 		return 6,
-			"DISABLE LOADING SECURITY",
+			"DEFEAT SECURITY MACHINES",
 			"Carrier guards supply; Sentry covers the lane. Pull the shield during recovery or flank.",
 			"Shield Carrier hull"
 	end
@@ -73,33 +86,9 @@ function Objectives.describe(
 			"Press F at the bulkhead console, then remove the loading-feed jam.",
 			"Processing lift console"
 	end
-	if s.hits > 0 then
-		return 4,
-			"DISABLE INSPECTION SECURITY",
-			"Move off amber warnings, then launch. Scrap outlet keeps you supplied.",
-			"Sentry hull"
-	end
-	if s.learnedExtraction and not s.learnedLaunch then
-		return 3,
-			"TEST A MAGNETIC LAUNCH",
-			"Click to hit the amber target. Metal is your ammunition.",
-			"Practice target"
-	end
-	if s.learnedLaunch then
-		return 3,
-			"LAND A CONFIRMED HIT",
-			"Hold E to reload; click to hit the amber target.",
-			"Practice target"
-	end
-	if aimed then
-		return 2,
-			"LOAD YOUR FIELD RAIL",
-			"Hold E at outlined metal. Rusthand holds two pieces.",
-			if s.introRecovered then "Metal deposit" else "Exposed drive coupling"
-	end
-	return 1,
-		"RECOVER YOUR FIRST METAL",
-		"Pull the exposed winch coupling beside spawn.",
-		if s.introRecovered then "Metal deposit" else "Exposed drive coupling"
+	return 4,
+		"DISABLE INSPECTION SECURITY",
+		"Dodge amber warnings. Dismantle and launch metal.",
+		"Sentry hull"
 end
 return Objectives

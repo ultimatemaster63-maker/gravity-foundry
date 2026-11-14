@@ -58,6 +58,27 @@ local instruction = UI.text(
 	16
 )
 instruction.TextColor3 = UI.muted
+local skipTraining = UI.button(
+	"SkipTutorial",
+	gui,
+	UDim2.fromOffset(160, 36),
+	UDim2.fromOffset(24, 128),
+	"Skip Tutorial",
+	function()
+		held = false
+		remote:FireServer("tutorialSkip")
+	end
+)
+local trainingTitle = UI.text(
+	"TrainingTitle",
+	gui,
+	UDim2.fromOffset(300, 25),
+	UDim2.new(0.5, -150, 0, 18),
+	"MAGNETIC SYSTEM ONLINE",
+	18,
+	true
+)
+trainingTitle.TextXAlignment = Enum.TextXAlignment.Center
 local ledger = UI.frame("ResourceLedger", gui, UDim2.fromOffset(220, 74), UDim2.new(1, -244, 0, 16))
 UI.rule(ledger, UDim2.fromOffset(110, 12), UDim2.fromOffset(1, 50))
 UI.text(
@@ -443,6 +464,13 @@ marker.Parent = player:WaitForChild("PlayerGui")
 local markerText = UI.text("Destination", marker, UDim2.fromScale(1, 1), UDim2.new(), "", 15, true)
 markerText.TextXAlignment = Enum.TextXAlignment.Center
 markerText.BackgroundColor3, markerText.BackgroundTransparency = UI.ink, 0.1
+local objectiveGlow = Instance.new("Highlight")
+objectiveGlow.Name, objectiveGlow.FillColor, objectiveGlow.OutlineColor =
+	"ActiveObjective", UI.jade, UI.jade
+objectiveGlow.FillTransparency, objectiveGlow.DepthMode = 0.85, Enum.HighlightDepthMode.Occluded
+objectiveGlow.Parent = workspace
+local objectiveLight = Instance.new("PointLight")
+objectiveLight.Color, objectiveLight.Range, objectiveLight.Brightness = UI.jade, 12, 1.5
 local highlight = Instance.new("Highlight")
 highlight.Name, highlight.FillTransparency, highlight.OutlineColor = "AimFeedback", 1, UI.jade
 highlight.DepthMode = Enum.HighlightDepthMode.Occluded
@@ -451,6 +479,8 @@ highlight.Parent = workspace
 gui.Destroying:Connect(function()
 	targetingGui:Destroy()
 	marker:Destroy()
+	objectiveGlow:Destroy()
+	objectiveLight:Destroy()
 	highlight:Destroy()
 end)
 local function aim(): Vector3
@@ -795,30 +825,6 @@ remote.OnClientEvent:Connect(function(s)
 			local key = p:GetAttribute("NodeKey")
 			if key then
 				p.LocalTransparencyModifier = if s.depleted[key] then 1 else 0
-				if
-					p:GetAttribute("CombatSupply")
-					and previous
-					and previous.depleted[key]
-					and not s.depleted[key]
-				then
-					local stock = p:Clone()
-					stock:ClearAllChildren()
-					stock.Name, stock.Anchored, stock.CanCollide, stock.CanQuery, stock.CanTouch =
-						"Replenishing combat scrap", true, false, false, false
-					stock.LocalTransparencyModifier = 0
-					stock.CFrame = CFrame.new(p:GetAttribute("RefillFrom"))
-					stock.Parent = workspace
-					p.LocalTransparencyModifier = 1
-					game:GetService("TweenService")
-						:Create(stock, TweenInfo.new(0.35), { CFrame = p.CFrame })
-						:Play()
-					game:GetService("Debris"):AddItem(stock, 0.36)
-					task.delay(0.35, function()
-						if p.Parent and not state.depleted[key] then
-							p.LocalTransparencyModifier = 0
-						end
-					end)
-				end
 			end
 		end
 	end
@@ -1043,6 +1049,15 @@ RunService.RenderStepped:Connect(function(dt)
 		objectiveId = id
 		UI.flash(heading, UI.jade)
 	end
+	local lesson = state.tutorialStage or 0
+	skipTraining.Visible = lesson >= 1 and lesson <= 3 and not open
+	trainingTitle.Visible = lesson >= 1 and lesson <= 3 and os.clock() < introUntil
+	if lesson >= 1 and lesson <= 3 then
+		local pad = UIS:GetLastInputType() == Enum.UserInputType.Gamepad1
+		local pullKey = if UIS.TouchEnabled then "PULL" elseif pad then "L2" else "E"
+		local launchKey = if UIS.TouchEnabled then "LAUNCH" elseif pad then "R2" else "CLICK"
+		objectiveBody = (if lesson == 2 then launchKey else pullKey) .. " • " .. objectiveBody
+	end
 	heading.Text, instruction.Text = head, objectiveBody
 	heading.TextSize = if #head > 27 then 17 else 19
 	instruction.TextSize = 14
@@ -1074,11 +1089,16 @@ RunService.RenderStepped:Connect(function(dt)
 				end
 			end
 		end
+		objectiveGlow.Adornee = nearest
+		objectiveGlow.Enabled = nearest ~= nil
+		objectiveLight.Parent = nearest
 		marker.Adornee = nearest
 		marker.Enabled = nearest ~= nil
 		markerText.Text = string.upper(
-			if destination == "Forge bench"
-				then "FORGE"
+			if destination == "Training steel bracket"
+				then "PULL METAL"
+				elseif destination == "Training regulator" then "PULL REGULATOR"
+				elseif destination == "Forge bench" then "FORGE"
 				elseif destination == "Practice target" then "LAUNCH TARGET"
 				elseif destination == "Sentry hull" then "INSPECTION SENTRY"
 				else destination
