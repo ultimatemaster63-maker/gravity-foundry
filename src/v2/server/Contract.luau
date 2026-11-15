@@ -1150,9 +1150,7 @@ function Contract.build(
 					c.part.CFrame = e.hull.CFrame * c.offset
 				end
 				if e == boss then
-					c.part.Material = if now < e.recovery or now < e.stagger
-						then Enum.Material.Neon
-						else Enum.Material.Metal
+					c.part.Material = Enum.Material.Metal
 					c.part.Color = if now < e.recovery or now < e.stagger
 						then Color3.fromRGB(103, 187, 220)
 						else copper
@@ -1165,6 +1163,7 @@ function Contract.build(
 						or (now > e.recovery and now > e.stagger)
 				)
 			end
+			(e.label.Parent :: BillboardGui).Enabled = enabled and e.hp > 0
 			e.label.Text = if e == boss and boss.phase == 3
 				then "CORE EXPOSED / HOLD E TO EXTRACT"
 				elseif e == boss and boss.phase == 2 then "CENTRAL ASSEMBLY / "

@@ -1110,10 +1110,13 @@ RunService.RenderStepped:Connect(function(dt)
 		local best = math.huge
 		for _, p in (if runtime then runtime:GetDescendants() else {}) do
 			if p:IsA("BasePart") then
-				local matches = p.Name:find(destination, 1, true) ~= nil
-					or (
-						destination == "Practice target"
-						and p.Name:lower():find("target", 1, true) ~= nil
+				local matches = destination ~= ""
+					and (
+						p.Name:find(destination, 1, true) ~= nil
+						or (
+							destination == "Practice target"
+							and p.Name:lower():find("target", 1, true) ~= nil
+						)
 					)
 				if
 					matches

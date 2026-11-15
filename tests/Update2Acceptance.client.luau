@@ -22,7 +22,7 @@ local function request(action: string, value: any?)
 end
 local function move(pos: Vector3)
 	player.Character:PivotTo(CFrame.new(pos))
-	task.wait(1)
+	task.wait(0.45)
 end
 local function source(key: string): BasePart
 	for _, p in world:GetChildren() do
@@ -38,6 +38,7 @@ end
 local function trigger(name: string)
 	local p = world[name]
 	move(p.Position + Vector3.new(0, 2, 5))
+	task.wait(0.8) -- Allow position replication before the server validates prompt distance.
 	local prompt = p:FindFirstChildOfClass("ProximityPrompt")
 	assert(prompt and prompt.Enabled, "disabled prompt " .. name)
 	prompt:InputHoldBegin()
@@ -214,12 +215,9 @@ task.spawn(function()
 			request("launch", assembly.Position)
 		end
 		check(boss:GetAttribute("BossPhase") == 3, "central assembly weakened; core extractable")
-		-- Fill with a wreck when loose metal is exhausted; held rounds correctly suppress emergency output.
-		while latest.stored > 0 do
-			request("launch", Vector3.new(0, 16, -132))
-		end
 		while latest.stored < latest.capacity do
-			reload(2)
+			-- Preserve arena recovery rules: top up at unused entry stock rather than requesting new stock while holding rounds.
+			reload(0)
 		end
 		move(Vector3.new(0, 5, -136))
 		pull("mission:warden-core")

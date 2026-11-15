@@ -36,7 +36,7 @@ function Objectives.describe(
 			return 13,
 				"ATLAS RESEARCH SECURED",
 				"Core retained. Tier 3 assembly awaits the next sector.",
-				"Resonance research cradle"
+				""
 		elseif not s.annexReleased then
 			return 11,
 				"EXPLORE THE RESONANCE ANNEX",

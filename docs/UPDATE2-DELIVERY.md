@@ -1,39 +1,55 @@
-# Gravity Foundry V2 — Update 2 delivery
+# Gravity Foundry V2 — Update 2 with industrial presentation pass
 
-15 November 2026. Branch: `development/gravity-foundry-v2`.
+15 November 2026. Branch `development/gravity-foundry-v2`. Local playable delivery; no experience publication.
 
-## Gameplay delivered
+## What changed
 
-- Defeated Inspection, Loading and Interlock Sentries and Shield Carriers collapse into recognisable multipart wrecks. Induction can lift and throw the whole body. A wreck occupies the entire four-slot rail and deals up to 108 impact damage; ordinary light/heavy pieces remain 36/72. Wrecks are one atomic source claim, use the existing magnetic flight/impact path, live for 120 seconds and are capped at eight with oldest-first cleanup. The large, fixed Warden leaves its shutdown chassis and does not become a rail-sized projectile.
-- Warden stage 1 requires removing both exposed side regulators during recovery or a heavy-hit interruption. Each removes its corresponding wide/long attack footprint; firing at the hull cannot bypass dismantling. Both removals mechanically open the central shutters. Stage 2 uses a narrow, committed induction-lance footprint and requires hitting the exposed central assembly (144 integrity). Stage 3 exposes the magnetic core: the player must extract it to shut the Warden down. A full rail cannot block either regulator or quest-core extraction.
-- Core ownership is a unique story flag, separate from ammunition and gauntlet ownership. Induction is retained. Restarting the separator opens the violet-lit Resonance annex; extracting its transport lock moves a gantry across a recessed transfer bay. Interacting with the research cradle records the future Tier 3 schematic. No third gauntlet or complete third sector is granted. Optional contract replay preserves earned gear, core and research; normal story completion does not require a second Warden kill.
-- The loading generator sits outside the supply lane. Pulling its shaft obstruction starts its flywheel/spokes, cooling assembly, indicator light and animated conduit toward the machines. Powered recycler rollers feed three physical light offcuts per initial batch (one heavy flywheel), each emerging through the discharge throat. Stage changes no longer refill every outlet. Emergency recovery produces one light piece after 16 seconds only when living local crew have no held, in-flight or usable recoverable ammunition. It pays no currency and cannot build a stockpile while a round remains available.
-- The existing compact tutorial begins automatically for a fresh introductory player. T stops it, controller B has the same binding, and the visible skip button supports touch. Replay remains available at the training terminal. Joining an already-started contract skips the introductory lesson; death does not reset a player's lesson state. Wreck capture, full-rail component cues and Volley piece labels now distinguish a whole robot from four ordinary rounds.
+Defeated Sentries and Carriers collapse into recognisable multipart wrecks. Induction lifts the whole body as one heavy projectile occupying the entire four-slot rail. Wreck impacts deal up to 108 damage versus 72 heavy / 36 light; atomic capture prevents duplication. Wrecks last 120 seconds, with an eight-wreck oldest-first cap. The large Warden retains its shutdown chassis.
 
-## Verification
+The Warden is a dismantling encounter:
 
-The final review build completed **31 focused Studio assertions in one fresh run**, using actual action remotes, proximity prompts, source instances and projectile collision paths. This covered Rusthand inspection combat; recognisable heavy wrecks and the Rusthand restriction; generator activation and three-piece batches; Carrier shield removal; the Forge/Induction economy; wreck capture, full-rail occupancy and duplicate rejection; full-rail baffle removal; throwing the robot into the Interlock encounter; both regulators; full-rail regulator removal; central exposure/damage; full-rail unique-core extraction; Induction retention; separator restart; gantry release; and research completion without a third gauntlet.
+1. Extract both side regulators during recovery or interruption. Each removal disables its associated broad attack footprint.
+2. Both removals open the armour shutters. Hit the exposed central assembly, with 144 integrity, while avoiding a committed narrow induction lance.
+3. Extract the exposed unique core to shut the Warden down. Full storage cannot block regulator removal or quest-core extraction. The reward preserves Induction and establishes future Atlas progression.
 
-These mechanics checks used **scripted positioning and a temporary play-session-only health cushion**. They establish the mechanics, not normal-health encounter balance or a full normal-input completion. A previous focused run exposed missing baffle component metadata; the source was corrected, then the fresh 31-check run passed. Earlier harness attempts exhausted ammo against the shield and died while dodging; they were not counted as successful full runs.
+The generator sits outside the loading supply lane. Removing its shaft jam starts the flywheel, lights, animated power conduit and connected conveyors. Initial light batches produce three physical offcuts travelling from discharge throats; heavy outlets provide one flywheel. Emergency recovery supplies one light piece after 16 seconds only when local living crew have no held, in-flight or usable recoverable ammunition. It provides no currency and cannot accumulate while stock remains.
 
-Normal Studio input separately confirmed automatic tutorial presentation and T skip, E extraction of the baffle with a wreck-filled rail, and R Magnetic Volley release. Actual viewport screenshots were inspected for tutorial/HUD, generator startup, Warden shutdown and the final annex. Viewpoint changes used the Studio capture camera; they are game viewport images, not concept renders. The final two follow-up changes affect the component-drop receipt wording and touch button height only; the full route was not repeated for those UI-only changes.
+The compact tutorial starts automatically, supports T/controller-B/touch skip and retains the training-terminal replay. The post-Warden route opens the Resonance annex: extract a transport lock to align the gantry, analyse the retained core, then calibrate the Atlas coupling at the new console. The existing Atlas V4 model is the research demonstrator. No complete third gauntlet or sector is awarded.
 
-Additional controlled-clock tests executed the actual modules in Studio: initial three-piece supply, one-piece emergency output, no added output with recoverable stock; eight-wreck limit, oldest eviction and full lifetime cleanup. Temporary fixtures were destroyed. Play was stopped after testing. No runner, test health setting or test fixture is packaged in the playable build.
+## Map, effects and audio
 
-Formatting, full-source Selene (zero errors/warnings/parse errors), Rojo builds and **24-script source/build parity** pass. The required `scripts/check.py --extended` was attempted. Its base formatting, lint, build and sourcemap checks passed; standalone `luau`, `luau-compile` and `luau-lsp` are absent on this Windows setup, so the supplemental compiler, pure/server simulation and type-analysis checks could not run. This is not represented as an extended-suite pass.
+The maintenance quay, loading hall, tall Separator nave and clean research annex now share gunmetal panels, steel service decks, copper utilities and restrained blue magnetic technology. Added supports, roof structures/glazing, reinforced doorway frames, utility branches, cooling grilles, a Forge service stair/landing, local task lighting and room signage preserve the original mission coordinates and short route. New decorative geometry does not collide or intercept targeting/projectiles. The retired research column's invisible obstruction was removed.
 
-## Animation collaboration
+Magnetic extraction retains fine connecting filaments and distinct heavy containment. Heavy/wreck impacts add short compression strokes, directional swarf and differentiated metal sounds. Volley impacts coalesce nearby effects instead of stacking full bursts. Robot destruction has controlled blue-white sparks/chips. Warden shutters, deterioration, state colours and procedural shutdown remain replaceable animation placeholders. Captured regulators retain metal surfaces to avoid bright cyan ammunition in first person. The improved Induction glow and existing arcs remain.
 
-Share `docs/UPDATE2-ANIMATION-HANDOFF.md`. It specifies the actual rigid-part models, moving parts, clip names, attack/recovery timing, shutter travel, collapse/lift beats and Roblox-compatible delivery. Contract models expose `AnimationCue`, `AnimationCueAt` and an explicit `AnimationCueRequested` event, including repeated cues. The friend should produce Warden attacks, regulator reactions, compartment opening, core exposure/shutdown and robot collapse/lift. Generator/gauntlet clips are optional. These models still require a proper Motor6D/AnimationController reference rig and a playback adapter for imported clips; the update uses replaceable procedural motion meanwhile.
+Five zone profiles blend lighting and a single quiet machinery bed. Twelve pooled action voices bound impact sound layering; the generator ping is a one-shot. Defeated enemy labels disappear and machinery billboards have shorter range, keeping routes visible.
 
-## Saved builds and boundaries
+## Vault resources actually used
+
+Consulted `lihfolk-worldbuilding`, `lihfolk-assets`, `roblox-asset-import`, `lihfolk-vfx`, `lihfolk-sfx` and `quality-score`, plus the installed animation pipeline. Applied notes including **World Composition and Set Dressing — Designed, Not Scattered**, **Zone and Biome Art Direction**, **Modular Environment Kits**, **Stylized Lighting Recipes**, **VFX Readability and Value — Lessons from Blind Reviews**, **Ambient Soundscapes**, and the boss/timing/onboarding/replicated-VFX notes used for the gameplay milestone.
+
+Imported only approved **PipeRun_05**, **Valve_01** and **Stairs_01**, plus passed material families **scifi_panels_gunmetal_001**, **metal_plates_steel_000** and **scifi_panels_white_000**. Nine installed geometry copies add about 11,924 source triangles. No Vault VFX preset, sky or animation clip was imported. Existing Atlas art and custom mechanical construction fit the game better than unrelated kit props.
+
+Exact paths, import IDs, material maps, sound provenance and exclusions are in `docs/UPDATE2-VAULT-RESOURCES.md`. Studio's model-upload option was disabled, but the importer still registered mesh/image content internally. The game was not published. The Vault was not reinstalled or reconfigured.
+
+## Verification and limits
+
+**32 focused mechanics checks passed** across a fresh revised-map run and its continuation. They used actual remotes, prompts and projectile contacts with scripted positioning and temporary test health. Checks 1–26 passed; the harness then exhausted local loose scrap while deliberately filling the rail. Remaining entry stock was used for checks 27–32, which passed. The opt-in test now follows that finite-stock route. This is not represented as a single uninterrupted 32-check run or normal-health full playthrough. The earlier gameplay milestone passed 31 checks in one fresh run.
+
+Normal input confirmed tutorial startup, T skip, held-E extraction and R Volley. Engine navigation from the open annex entrance across the aligned gantry to the research cradle succeeded. Actual spawn/Forge/loading/Separator/annex screenshots guided targeted corrections. Three independent visual reviews supported clearer composition/routes after the label/frame correction; the provisional per-criterion median is 8.8, with full release gates still uncertified. See `docs/UPDATE2-VISUAL-REVIEW.md` for scores, counts and caveats.
+
+The final package loaded fresh with normal **100 health**, the final architecture/Atlas console, three imported material variants, zero unsafe decorative parts and an empty console log. No test runner or health setup ships. Formatting, Selene (zero errors/warnings), Rojo and **27-script source/build parity** pass. The required extended check was attempted: its base checks pass, but standalone `luau`, `luau-compile` and `luau-lsp` remain unavailable.
+
+Still unverified: full normal-health route/balance, multiplayer contention/late joining, real touch/controller use, perceptual audio mix, full VFX frame-sequence grading, complete grounding/overlap audit and target-device GPU/texture/whole-scene triangle budgets. The desktop physics measurement is not mobile certification. Lighting depth and variation in some legacy machinery forms remain presentation opportunities. Progress remains session-only.
+
+## Animation handoff
+
+Share `docs/UPDATE2-ANIMATION-HANDOFF.md`: Warden attacks, regulator reactions, shutter opening, core exposure/shutdown and robot collapse/lift, with moving parts and timing. Current robots are rigid-part procedural models, not completed Motor6D rigs. `AnimationCue`, `AnimationCueAt`, state attributes and `AnimationCueRequested` support a future adapter. The friend should deliver the reference rig, named KeyframeSequences, timing/marker sheet and preview clips. Motor6D/Animator conversion and authored playback remain follow-up work; generator/gauntlet clips are optional.
+
+## Builds and history
 
 Canonical: `C:\Dev\gravity-foundry\build\GravityFoundryV2.rbxlx`.
 
-Named delivery: `C:\Dev\gravity-foundry\build\GravityFoundryV2-Update2.rbxlx`.
+Named copy: `C:\Dev\gravity-foundry\build\GravityFoundryV2-Update2-Polished.rbxlx` (also copied to the Update2 delivery name). Press Play to generate the runtime map. Reopen the file to load the latest source if an earlier in-memory Play session is still open.
 
-Gameplay milestone: `b9ac8cc`. The final packaging/acceptance commit follows it in branch history. A pre-update checkpoint tag, `checkpoint/update2-start-20261115`, points to `303f301`; the original playable file was also backed up in this task's work folder before editing.
-
-The existing Vault installation, asset configuration, bundled library and unrelated local changes were preserved. No assets were uploaded and the game was not published. Guidance was selected from *Boss Fight Design Patterns*, *Timing Spacing and Frame Charts*, *Replicating VFX — Server Validates, Clients Render*, the onboarding notes and the installed animation pipeline; no complete library import or reconfiguration was performed.
-
-Still unverified: normal-health combat balance/full normal-input route, multiplayer contention and late-join play, touch/controller usability, extended standalone analysis and perceptual audio quality. Progress remains session-only, as in Update 1; permanent cross-session saving is not part of this update. Final authored animations and their Animator adapter remain future collaboration work. The annex is deliberately a short connected objective, not a complete third sector.
+Stable milestones: `b9ac8cc` gameplay; `59aebf0` original acceptance/build; `146497b` industrial environment/effects/audio; `1001811` Atlas integration/room refinements. Subsequent final presentation/build delivery commits are recorded in Git and the delivery message. Checkpoint tags preserve Update1 and the pre-polish build. Unrelated AGENTS/local integration/UI-place work was preserved.

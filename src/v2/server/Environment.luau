@@ -428,10 +428,61 @@ function Environment.build(world: Instance, part: any)
 		edge,
 		"LF_SteelPlates"
 	)
+	-- Portal frames carry the route at player height; their upper pocket houses the raised security gate.
+	for _, entry in { { z = -57, color = amber }, { z = -103, color = blue } } do
+		for _, side in { -1, 1 } do
+			piece(
+				"Portal reinforced jamb",
+				Vector3.new(1.1, 13, 1.4),
+				CFrame.new(side * 6.8, 6, entry.z + 0.8),
+				edge
+			)
+			local strip = piece(
+				"Portal recessed guidance strip",
+				Vector3.new(0.12, 7, 0.08),
+				CFrame.new(side * 6.2, 5.5, entry.z + 1.55),
+				entry.color
+			)
+			strip.Material = Enum.Material.Neon
+		end
+		piece(
+			"Portal structural lintel",
+			Vector3.new(15, 1.1, 1.5),
+			CFrame.new(0, 12.5, entry.z + 0.8),
+			edge
+		)
+	end
+	piece(
+		"Separator raised-gate motor pocket",
+		Vector3.new(14, 14, 1.5),
+		CFrame.new(0, 21.5, -101.7),
+		steel,
+		"LF_Gunmetal"
+	)
+	-- Recessed cooling grilles explain the machinery used as combat cover.
+	for _, cover in world:GetChildren() do
+		if cover:IsA("BasePart") and cover.Name == "Machine cover" then
+			local origin = cover.Position + Vector3.new(0, 0.15, 1.53)
+			piece(
+				"Cooling cabinet recessed grille",
+				Vector3.new(4.4, 1.9, 0.05),
+				CFrame.new(origin),
+				Color3.fromRGB(15, 23, 30)
+			)
+			for i = -2, 2 do
+				piece(
+					"Cooling cabinet louver",
+					Vector3.new(4, 0.08, 0.12),
+					CFrame.new(origin + Vector3.new(0, i * 0.3, 0.05)),
+					edge
+				)
+			end
+		end
+	end
 	-- Keep legacy objective billboards nearby; architectural signs supply long-range orientation.
 	for _, v in world:GetDescendants() do
 		if v:IsA("BillboardGui") then
-			v.MaxDistance = math.min(v.MaxDistance, 32)
+			v.MaxDistance = math.min(v.MaxDistance, 18)
 		end
 	end
 	world:SetAttribute("VisualPass", "IndustrialSciFi-Vault25")
