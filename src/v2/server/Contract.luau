@@ -661,6 +661,7 @@ function Contract.build(
 				return false
 			end
 			self.feedRestored = true
+			world:SetAttribute("FeedPowered", true)
 			generator.start()
 			feedLabel.Text = "LOADING LINE ONLINE / SCRAP FEEDS READY"
 			for _, d in self.sources do
@@ -749,6 +750,8 @@ function Contract.build(
 				local damage =
 					math.min(boss.integrity, if isWreck then 108 else if heavy then 72 else 36)
 				boss.integrity -= damage
+				assembly.Material = Enum.Material.CorrodedMetal
+				assembly.Color = Color3.fromRGB(111, 132, 141)
 				boss.model:SetAttribute("CompartmentIntegrity", boss.integrity)
 				boss.hitAt = os.clock()
 				if boss.integrity == 0 then
@@ -881,6 +884,7 @@ function Contract.build(
 			end
 			self.cycle += 1
 			generator.stop()
+			world:SetAttribute("FeedPowered", false)
 			boss.phase, boss.integrity = 1, 144
 			boss.model:SetAttribute("BossPhase", 1)
 			assembly.CanQuery, assembly.Transparency = false, 1
@@ -1144,6 +1148,14 @@ function Contract.build(
 			for _, c in e.components do
 				if not c.part:GetAttribute("Depleted") then
 					c.part.CFrame = e.hull.CFrame * c.offset
+				end
+				if e == boss then
+					c.part.Material = if now < e.recovery or now < e.stagger
+						then Enum.Material.Neon
+						else Enum.Material.Metal
+					c.part.Color = if now < e.recovery or now < e.stagger
+						then Color3.fromRGB(103, 187, 220)
+						else copper
 				end
 				c.part:SetAttribute(
 					"ExtractionLocked",

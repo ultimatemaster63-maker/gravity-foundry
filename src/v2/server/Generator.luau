@@ -53,7 +53,7 @@ function Generator.build(part: any): any
 	end
 	local audio = Instance.new("Sound")
 	audio.SoundId, audio.Volume, audio.PlaybackSpeed, audio.Looped, audio.RollOffMaxDistance, audio.Parent =
-		"rbxasset://sounds/electronicpingshort.wav", 0.09, 0.45, true, 25, wheel
+		"rbxasset://sounds/electronicpingshort.wav", 0.09, 0.45, false, 25, wheel
 	local self: any = { active = false, started = 0 }
 	function self.start()
 		if self.active then

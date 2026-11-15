@@ -67,6 +67,9 @@
         },
         "Aftermath": {
           "$path": "src/v2/server/Aftermath.luau"
+        },
+        "Environment": {
+          "$path": "src/v2/server/Environment.luau"
         }
       }
     },
@@ -91,6 +94,12 @@
           },
           "CombatCamera": {
             "$path": "src/v2/client/CombatCamera.client.luau"
+          },
+          "FacilityPresentation": {
+            "$path": "src/v2/client/FacilityPresentation.client.luau"
+          },
+          "MechanicalAudio": {
+            "$path": "src/v2/client/MechanicalAudio.luau"
           }
         }
       }

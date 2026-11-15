@@ -1,6 +1,7 @@
 --!strict
 -- Local presentation only. Server metal instances remain the ammunition authority.
 local FX = {}
+local Audio = require(script.Parent.MechanicalAudio)
 local Body = require(game.ReplicatedStorage.GravityFoundryShared.MetalBody)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -32,11 +33,7 @@ local function cosmetic(name: string, size: Vector3, color: Color3): Part
 	return p
 end
 local function sound(parent: Instance, file: string, volume: number, pitch: number)
-	local s = Instance.new("Sound")
-	s.SoundId, s.Volume, s.PlaybackSpeed = "rbxasset://sounds/" .. file, volume, pitch
-	s.RollOffMaxDistance, s.Parent = 65, parent
-	s:Play()
-	Debris:AddItem(s, 2)
+	Audio.play(file, parent, volume, pitch)
 end
 local function burst(parent: BasePart, color: Color3, count: number, size: number, speed: number)
 	local e = Instance.new("ParticleEmitter")
@@ -71,7 +68,7 @@ local function filament(a: Attachment, b: Attachment, color: Color3, width: numb
 	local line = Instance.new("Beam")
 	line.Attachment0, line.Attachment1 = a, b
 	line.Width0, line.Width1, line.Segments = width, width * 0.55, 16
-	line.Color, line.LightEmission, line.LightInfluence = ColorSequence.new(color), 0.65, 0
+	line.Color, line.LightEmission, line.LightInfluence = ColorSequence.new(color), 0.5, 0
 	line.FaceCamera, line.Transparency, line.Parent = true, NumberSequence.new(0.45), a
 	return line
 end
@@ -145,7 +142,12 @@ local function connect(data: any)
 	a.Parent, b.Parent = data.proxy, anchor
 	local lines, beads = {}, {}
 	for i = 1, data.profile.filaments do
-		local line = filament(a, b, data.profile.color, if i == 1 then 0.018 else 0.011)
+		local line = filament(
+			a,
+			b,
+			data.profile.color,
+			if data.heavy then 0.026 else if i == 1 then 0.018 else 0.011
+		)
 		line.CurveSize0, line.CurveSize1 = if i == 1 then 0.55 else -0.55, 0.35
 		table.insert(lines, line)
 	end
@@ -280,7 +282,7 @@ function FX.impact(event: any)
 		anchor,
 		color,
 		if combined then 2 else if event.heavy then 8 else 5,
-		if combined then 0.18 else if event.heavy then 0.65 else 0.38,
+		if combined then 0.18 else if event.wreck then 0.48 else if event.heavy then 0.35 else 0.25,
 		if event.heavy then 18 else 12
 	)
 	if not combined then
@@ -316,8 +318,30 @@ function FX.impact(event: any)
 			:Play()
 		Debris:AddItem(shard, 0.42)
 	end
+	if event.heavy and not combined then
+		local radius = if event.wreck then 3.6 else 2.2
+		local origin = pos + normal * 0.07
+		local cf = CFrame.lookAt(origin, origin + normal)
+		for i = 1, 12 do
+			local angle = i * math.pi / 6
+			local v = cf:VectorToWorldSpace(Vector3.new(math.cos(angle), math.sin(angle), 0))
+			local line = cosmetic(
+				"Heavy contact compression",
+				Vector3.new(0.045, 0.045, 0.5),
+				Color3.fromRGB(79, 162, 201)
+			)
+			line.Material = Enum.Material.Neon
+			line.CFrame = CFrame.lookAt(origin + v * 0.5, origin + v)
+			TweenService:Create(
+				line,
+				TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ Position = origin + v * radius, Transparency = 1 }
+			):Play()
+			Debris:AddItem(line, 0.26)
+		end
+	end
 	if event.disabled then
-		burst(anchor, white, 8, 0.35, 8)
+		burst(anchor, Color3.fromRGB(159, 213, 237), 6, 0.25, 8)
 		for i = 1, 3 do
 			local chip = cosmetic(
 				"Disabled component chip",

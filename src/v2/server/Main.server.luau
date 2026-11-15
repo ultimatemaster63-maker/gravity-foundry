@@ -369,6 +369,7 @@ for _, d in contract.sources do
 end
 local supplies = require(script.Parent.Supplies).build(part, world, deposits)
 local training = require(script.Parent.Training).build(part, deposits)
+require(script.Parent.Environment).build(world, part)
 local function equip(p: Player)
 	local s = states[p]
 	local c = p.Character
@@ -605,6 +606,7 @@ local function launchMetal(
 					and enemyHP <= damage
 				),
 			volley = volley,
+			wreck = isWreck,
 			heavy = heavy,
 			damage = if contractHit
 				then contractDamage
@@ -790,8 +792,7 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		return
 	end
 	if
-		s.volley
-		and (action == "buy" or action == "equip" or action == "pull" or action == "forge")
+		s.volley and (action == "buy" or action == "equip" or action == "pull" or action == "forge")
 	then
 		return
 	end
