@@ -44079,11 +44079,11 @@ YzdmMWM0NDRl]]></BinaryString>
         <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
         <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003e7</UniqueId>
       </Properties>
-      <Item class="Folder" referent="RBX64c53255a4c748fa8d3f02c0d39d1e49">
+      <Item class="Folder" referent="RBXafe96e65df164ffd91d9d76f4d6e69a7">
         <Properties>
           <string name="Name">GravityFoundryV2Client</string>
         </Properties>
-        <Item class="LocalScript" referent="RBX248725cfd3c64787b2e409ef815b27e2">
+        <Item class="LocalScript" referent="RBXc42c446015674d9e87277fe027380957">
           <Properties>
             <string name="Name">CombatCamera</string>
             <string name="Source"><![CDATA[--!strict
@@ -44164,7 +44164,7 @@ RunService:BindToRenderStep(
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBXc4f704f7e8e142dea33373e61136866e">
+        <Item class="LocalScript" referent="RBX3736b43273474b2b960afe30c269717d">
           <Properties>
             <string name="Name">FacilityPresentation</string>
             <string name="Source"><![CDATA[--!strict
@@ -44265,7 +44265,7 @@ bed:Destroy()
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX7ed3c8310bb84920aa14dcb99d12edcb">
+        <Item class="ModuleScript" referent="RBX82601fee68a84ae59f81fb050501acaf">
           <Properties>
             <string name="Name">Instrument</string>
             <string name="Source"><![CDATA[--!strict
@@ -44352,7 +44352,7 @@ return UI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBXa085a46ffb614833844538faa782ebe3">
+        <Item class="ModuleScript" referent="RBXe27999472dcf4f2cbc6e6a3913c6280d">
           <Properties>
             <string name="Name">MagneticFX</string>
             <string name="Source"><![CDATA[--!strict
@@ -44612,7 +44612,7 @@ local function launch(data: any, metal: BasePart, event: any)
 		if data.actor == player then
 			recoil = if metal:GetAttribute("Volley")
 				then 0.24
-				else if data.heavy then 0.16 else 0.08
+				else if data.heavy then 0.19 else 0.08
 		end
 	end
 end
@@ -44740,6 +44740,31 @@ function FX.impact(event: any)
 	Debris:AddItem(anchor, 0.6)
 end
 function FX.event(event: any)
+	if event.kind == "mechanical" then
+		if (workspace.CurrentCamera.CFrame.Position - event.position).Magnitude > 100 then
+			return
+		end
+		local count = if event.shutdown then 3 else 1
+		for i = 1, count do
+			task.delay((i - 1) * 0.18, function()
+				if not folder.Parent then
+					return
+				end
+				local p = cosmetic("Mechanical contact discharge", Vector3.one * 0.03, white)
+				p.Transparency = 1
+				p.Position = event.position + Vector3.new((i - 2) * 0.35, 0, 0)
+				burst(
+					p,
+					if event.shutdown then Color3.fromRGB(85, 166, 211) else amber,
+					if event.shutdown then 4 else 3,
+					0.13,
+					if event.shutdown then 4 else 2
+				)
+				Debris:AddItem(p, 0.35)
+			end)
+		end
+		return
+	end
 	if event.kind == "impact" then
 		FX.impact(event)
 		return
@@ -44895,7 +44920,7 @@ RunService:BindToRenderStep(
 			acquisition.a.Position, acquisition.b.Position = direction * 0.65, direction * 0.18
 			acquisition.line.Color =
 				ColorSequence.new(if targetStatus == "READY" then profile.color else amber)
-			acquisition.line.Enabled = true
+			acquisition.line.Enabled = targetStatus == "READY"
 		else
 			if acquisition then
 				acquisition.line.Enabled = false
@@ -45032,7 +45057,7 @@ return FX
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX8c381b382a8e442f87d6832ba1428b37">
+        <Item class="LocalScript" referent="RBXe90f324ff94f484e9b3c135b499aab58">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[--!strict
@@ -45691,11 +45716,11 @@ local function sourceTarget(): BasePart?
 				h.Enabled = (p.Position - root.Position).Magnitude <= state.reach + 8
 					and not p:GetAttribute("Depleted")
 					and not state.depleted[p:GetAttribute("NodeKey")]
-				h.OutlineColor = if state.stored >= state.capacity
-						and not p:GetAttribute("CurrencyOnly")
-						and not p:GetAttribute("Component")
-					then UI.amber
-					else UI.jade
+				local status = sourceStatus(p, root)
+				h.Enabled = h.Enabled and status ~= "OBSTRUCTED"
+				h.OutlineColor = if status == "READY" then UI.jade else UI.amber
+				h.OutlineTransparency = if status == "READY" then 0.1 else 0.65
+
 				if
 					not p:GetAttribute("CombatSupply")
 					and (p:GetAttribute("MetalClass") == "Heavy" or p:GetAttribute("CurrencyOnly"))
@@ -45883,7 +45908,10 @@ remote.OnClientEvent:Connect(function(s)
 		if p:IsA("BasePart") then
 			local key = p:GetAttribute("NodeKey")
 			if key then
-				p.LocalTransparencyModifier = if s.depleted[key] then 1 else 0
+				p.LocalTransparencyModifier = if s.depleted[key]
+						and not p:GetAttribute("CurrencyOnly")
+					then 1
+					else 0
 			end
 		end
 	end
@@ -46080,16 +46108,20 @@ RunService.RenderStepped:Connect(function(dt)
 					else "HOLD E — PULL METAL")
 			highlight.Adornee = p
 			highlight.Enabled = true
-			highlight.FillTransparency = 0.9
+			highlight.FillTransparency = 1
 			highlight.OutlineColor = if status ~= "READY" then UI.amber else UI.jade
 		elseif runtime then
+			local enemyModel = p:FindFirstAncestorOfClass("Model")
+			if enemyModel and enemyModel:GetAttribute("ContractEnemy") then
+				context.Text = "PROTECTED ARMOUR / AIM AT A COMPONENT"
+			end
 			local sentry = runtime:FindFirstChild("Inspection Sentry")
 			if sentry and p:IsDescendantOf(sentry) then
 				context.Text = if state.stored > 0
 					then "SENTRY / " .. state.enemyHP .. " HP · CLICK TO LAUNCH"
 					else "FIND SCRAP TO LOAD AMMUNITION"
 				highlight.Adornee = sentry
-				highlight.Enabled = true
+				highlight.Enabled = false
 			end
 		end
 	end
@@ -46170,8 +46202,8 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 		objectiveGlow.Adornee = nearest
-		objectiveGlow.Enabled = nearest ~= nil
-		objectiveLight.Parent = nearest
+		objectiveGlow.Enabled = false -- Objective guidance never implies extractability.
+		objectiveLight.Parent = nil
 		marker.Adornee = nearest
 		marker.Enabled = nearest ~= nil
 		markerText.Text = string.upper(
@@ -46198,7 +46230,7 @@ remote:FireServer("state")
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX28c5e13b53504a8d99239c316d7c64d4">
+        <Item class="ModuleScript" referent="RBXa262b0758fd64c43b7cd69a0b86ad43e">
           <Properties>
             <string name="Name">MechanicalAudio</string>
             <string name="Source"><![CDATA[--!strict
@@ -46252,7 +46284,7 @@ return Audio
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBXf5bd569a023d465bb22ec6518440d6eb">
+        <Item class="ModuleScript" referent="RBX861b46335edb440b9b269285159fa52b">
           <Properties>
             <string name="Name">Objectives</string>
             <string name="Source"><![CDATA[--!strict
@@ -46385,7 +46417,7 @@ return Objectives
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX5081e3a7752f4a45b9bb2b25583ea299">
+        <Item class="LocalScript" referent="RBXe7aaf5c8f29247a09f48200ced865fd6">
           <Properties>
             <string name="Name">Presentation</string>
             <string name="Source"><![CDATA[--!strict
@@ -46920,11 +46952,11 @@ end)
       <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
       <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003c0</UniqueId>
     </Properties>
-    <Item class="Folder" referent="RBXe7e468936e8e48babbde1e6b743842c7">
+    <Item class="Folder" referent="RBXf92c8d045dc647bb891b73761c933516">
       <Properties>
         <string name="Name">GravityFoundryShared</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBXf8c57d90b5984da89685a2d6176a440c">
+      <Item class="ModuleScript" referent="RBXc99eb46f16724fb3876da3440e204e9b">
         <Properties>
           <string name="Name">Gear</string>
           <string name="Source"><![CDATA[--!strict
@@ -47178,7 +47210,7 @@ return Gear
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX4ca4a652c04b4a13afc4f15115397802">
+      <Item class="ModuleScript" referent="RBX812499c5f5ac4110bb130e74bbceac4a">
         <Properties>
           <string name="Name">MagneticProfiles</string>
           <string name="Source"><![CDATA[--!strict
@@ -47222,7 +47254,7 @@ return Profiles
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX67fa129a7152462988204ca5fed9d7bd">
+      <Item class="ModuleScript" referent="RBX28ea9869d9a9413b9554ea30cdba2224">
         <Properties>
           <string name="Name">MetalBody</string>
           <string name="Source"><![CDATA[--!strict
@@ -47266,7 +47298,7 @@ return Body
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX47dac0753ec9456fa8cabb52ba50d4c2">
+      <Item class="ModuleScript" referent="RBXf190b28b4f7c4278b597a7e79eaa60e2">
         <Properties>
           <string name="Name">Motion</string>
           <string name="Source"><![CDATA[--!strict
@@ -47400,7 +47432,7 @@ return Motion
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX57dc6b2a317a4d4e8be4f56810a83c81">
+      <Item class="ModuleScript" referent="RBXa530b2d5f7d54396a33b169d111a95cb">
         <Properties>
           <string name="Name">Targeting</string>
           <string name="Source"><![CDATA[--!strict
@@ -47449,6 +47481,9 @@ function Targeting.status(
 		and not source:GetAttribute("Component")
 	then
 		return "STORAGE FULL"
+	end
+	if source:GetAttribute("Wreck") and stored > 0 then
+		return "CLEAR RAIL FOR WRECK"
 	end
 	if cooling then
 		return "RECHARGING"
@@ -53099,11 +53134,11 @@ NjRmMWYzYmZi]]></BinaryString>
       <SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
       <UniqueId name="UniqueId">378f1b8555c6261c0afe7f00000003c1</UniqueId>
     </Properties>
-    <Item class="Folder" referent="RBXc2c6391b68bd4e038328694c5bda24fc">
+    <Item class="Folder" referent="RBX4eb6fd1802f643ff8fb86b0a694f1db4">
       <Properties>
         <string name="Name">GravityFoundryV2Server</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBXd406540d659d4ea48cd442b2a0c7c52e">
+      <Item class="ModuleScript" referent="RBX8f7378ae500447bea9b55d0cd9d85acd">
         <Properties>
           <string name="Name">Aftermath</string>
           <string name="Source"><![CDATA[--!strict
@@ -53331,7 +53366,7 @@ return Aftermath
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX5f65f8842be74154a5f29c2587153e09">
+      <Item class="ModuleScript" referent="RBXd82baad382704d438fa700bb26cf9d4c">
         <Properties>
           <string name="Name">Combat</string>
           <string name="Source"><![CDATA[--!strict
@@ -53346,7 +53381,7 @@ return Combat
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX67047ab140ed4510aab40588dbca9a77">
+      <Item class="ModuleScript" referent="RBX8ebf8e578d9f49329d682b92d12b2107">
         <Properties>
           <string name="Name">Contract</string>
           <string name="Source"><![CDATA[--!strict
@@ -53589,6 +53624,47 @@ function Contract.build(
 	end
 	local kit =
 		shape("Induction kit locker", Vector3.new(2.5, 2, 2), Vector3.new(-18, 2, -90), ceramic)
+
+	kit.Size = Vector3.new(4.8, 2.3, 2.6)
+	kit.Color = steel
+	local function casePiece(name, size, offset, color)
+		local p = shape(name, size, kit.Position + offset, color)
+		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+		return p
+	end
+	casePiece(
+		"Induction case recessed lid",
+		Vector3.new(4.5, 0.18, 2.3),
+		Vector3.new(0, 1.2, 0),
+		ceramic
+	)
+	for _, side in { -1, 1 } do
+		casePiece(
+			"Induction case reinforced end",
+			Vector3.new(0.3, 2.6, 2.9),
+			Vector3.new(side * 2.3, 0, 0),
+			steel
+		)
+		casePiece(
+			"Induction case locking latch",
+			Vector3.new(0.35, 0.7, 0.18),
+			Vector3.new(side * 1.5, 0.7, 1.4),
+			copper
+		)
+	end
+	casePiece(
+		"Induction case carry handle",
+		Vector3.new(1.5, 0.2, 0.25),
+		Vector3.new(0, 1.5, 0),
+		copper
+	)
+	local caseLamp = casePiece(
+		"Induction case security lamp",
+		Vector3.new(0.8, 0.12, 0.1),
+		Vector3.new(0, 0.7, 1.4),
+		amber
+	)
+	caseLamp.Material = Enum.Material.Neon
 	local kitPrompt = Instance.new("ProximityPrompt")
 	kitPrompt.KeyboardKeyCode, kitPrompt.MaxActivationDistance, kitPrompt.RequiresLineOfSight =
 		Enum.KeyCode.F, 9, false
@@ -53760,7 +53836,7 @@ function Contract.build(
 	end
 	local carrier = makeEnemy("Shield Carrier", Vector3.new(3, 3.2, -78), 144, "carrier")
 	local gunner = makeEnemy("Loading Sentry", Vector3.new(-12, 4, -90), 108, "gunner")
-	local boss = makeEnemy("Separator Warden", Vector3.new(0, 6, -148), 432, "warden")
+	local boss = makeEnemy("Separator Warden", Vector3.new(10, 6, -142), 432, "warden")
 	self.boss = boss
 	boss.phase, boss.integrity = 1, 144
 	boss.model:SetAttribute("BossPhase", 1)
@@ -53925,7 +54001,7 @@ function Contract.build(
 		for _, v in e.model:GetDescendants() do
 			if v:IsA("BasePart") then
 				v.Transparency = 0
-				v.CanQuery = true
+				v.CanQuery = not v:GetAttribute("CameraFade")
 			end
 		end
 		for _, c in e.components do
@@ -53985,6 +54061,7 @@ function Contract.build(
 			end
 			core:SetAttribute("Depleted", true)
 			coreLight.Brightness = 0
+			motion:FireAllClients({ kind = "mechanical", position = core.Position, shutdown = true })
 			self.coreSecured, self.stage = true, 3
 			prompt.Enabled = true
 			prompt.ObjectText = "Unique core secured / restart the facility"
@@ -54204,6 +54281,7 @@ function Contract.build(
 					elseif (e == carrier or e == gunner) and carrier.hp == 0 and gunner.hp == 0 then
 						self.securityCleared = true
 						kitPrompt.Enabled = true
+						caseLamp.Color = mint
 						kitLabel.Text = "SECURITY DISABLED / F TO RECOVER KIT"
 					end
 				end
@@ -54234,6 +54312,14 @@ function Contract.build(
 				end
 			end
 			self.cycle += 1
+			for _, other in Players:GetPlayers() do
+				other:SetAttribute("V2InductionOwned", false)
+			end
+			for _, item in world:GetChildren() do
+				if item:IsA("BasePart") and item.Name == "Loaded metal" then
+					item:Destroy()
+				end
+			end
 			generator.stop()
 			world:SetAttribute("FeedPowered", false)
 			boss.phase, boss.integrity = 1, 144
@@ -54250,6 +54336,7 @@ function Contract.build(
 			coupling.Transparency, coupling.CanQuery = 0, true
 			feedLabel.Text = "HOLD E / REMOVE FEED JAM"
 			kitPrompt.Enabled = false
+			caseLamp.Color = amber
 			kitLabel.Text = "INDUCTION KIT / SECURITY LOCKED"
 			for _, d in self.sources do
 				if d.part:GetAttribute("CombatSupply") then
@@ -54286,9 +54373,9 @@ function Contract.build(
 			end
 			rewardCrew("restart", 90, 0)
 			terminalText.Text =
-				"ANNEX OPEN / EXPLORE BEYOND THE WARDEN\nF / OPTIONAL REPLAY • CORE + GEAR RETAINED"
+				"ANNEX OPEN / EXPLORE BEYOND THE WARDEN\nF / OPTIONAL REPLAY • CORE RETAINED / REPLAY RESETS GEAR"
 			prompt.ActionText, prompt.ObjectText =
-				"Replay contract", "Whole crew at terminal • upgrades retained"
+				"Replay contract", "Whole crew required • Rusthand restart"
 		end
 	end)
 	local function attack(e: any, target: Vector3, now: number)
@@ -54297,18 +54384,23 @@ function Contract.build(
 			e.model,
 			if e == boss
 				then (if boss.phase == 2
-					then "Warden_InductionLance"
+					then (if e.shots % 2 == 0 then "Warden_CrossSweep" else "Warden_InductionLance")
 					else if e.shots % 2 == 0 then "Warden_Press" else "Warden_Sweep")
 				else "Robot_Attack"
 		)
-		e.windup = now + (if e == boss then 1.4 else if e == carrier then 1.0 else 0.85)
+		e.windup = now
+			+ (
+				if e == boss
+					then (if boss.phase == 2 then 1.1 else 1.35)
+					else if e == carrier then 1.0 else 0.85
+			)
 		e.target = target
 		e.attackCycle = self.cycle
 		local warning = shape(
 			"Committed machine attack",
 			Vector3.new(
 				if e == boss and boss.phase >= 2
-					then 5
+					then (if e.shots % 2 == 0 then 24 else 5)
 					elseif e == carrier then 8
 					elseif e == boss and e.shots % 2 == 0 and not e.components[1].part:GetAttribute(
 						"Depleted"
@@ -54316,7 +54408,7 @@ function Contract.build(
 					else 8,
 				0.06,
 				if e == boss and boss.phase == 2
-					then 24
+					then (if e.shots % 2 == 0 then 5 else 24)
 					elseif e == gunner then 18
 					else if e == boss
 							and not e.components[2].part:GetAttribute("Depleted")
@@ -54328,7 +54420,19 @@ function Contract.build(
 		)
 		warning.Material, warning.Transparency, warning.CanCollide, warning.CanQuery =
 			Enum.Material.Neon, 0.62, false, false
+		motion:FireAllClients({ kind = "mechanical", position = e.eye.Position, attack = true })
 		e.warning = warning
+		e.model:SetAttribute(
+			"AttackPattern",
+			if e == boss
+				then (if boss.phase == 2
+					then (if e.shots % 2 == 0 then "Cross sweep" else "Induction lane")
+					else (if e.shots % 2 == 0 then "Press" else "Sweep"))
+				else "Shot"
+		)
+		local edge = Instance.new("SelectionBox")
+		edge.Adornee, edge.LineThickness, edge.Color3, edge.SurfaceTransparency, edge.Parent =
+			warning, 0.04, amber, 1, warning
 		local at = Instance.new("Attachment")
 		at.Parent = e.eye
 		local b = Instance.new("Attachment")
@@ -54551,8 +54655,14 @@ function Contract.build(
 			end
 			if e.windup > 0 and now >= e.windup then
 				e.windup = 0
-				e.recovery = now + (if e == boss then 2.8 else 1.45)
-				e.nextAttack = now + (if e == boss then 3.6 else if e == carrier then 2.4 else 1.8)
+				e.recovery = now
+					+ (if e == boss then (if boss.phase == 2 then 1.4 else 1.8) else 1.45)
+				e.nextAttack = now
+					+ (
+						if e == boss
+							then (if boss.phase == 2 then 1.8 else 2.5)
+							else if e == carrier then 2.4 else 1.8
+					)
 				local warning = e.warning
 				if warning and warning.Parent then
 					for _, p in Players:GetPlayers() do
@@ -54609,7 +54719,7 @@ return Contract
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX7abd846670eb49f88002ebd9f944cb44">
+      <Item class="ModuleScript" referent="RBXa8310f29ce684534836977a370e6d661">
         <Properties>
           <string name="Name">Dressing</string>
           <string name="Source"><![CDATA[--!strict
@@ -55057,7 +55167,7 @@ return Dressing
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXcb8664956853447fb77b9a94d77cdc11">
+      <Item class="ModuleScript" referent="RBX7e59047334ce4227ba486a58f8bd9049">
         <Properties>
           <string name="Name">Economy</string>
           <string name="Source"><![CDATA[--!strict
@@ -55111,7 +55221,7 @@ return Economy
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXb2a0273fef36416598b1dd664a4b3b5a">
+      <Item class="ModuleScript" referent="RBX840339e1a24b4916b9ea47f6a81349f3">
         <Properties>
           <string name="Name">Environment</string>
           <string name="Source"><![CDATA[--!strict
@@ -55595,6 +55705,98 @@ function Environment.build(world: Instance, part: any)
 			end
 		end
 	end
+
+	-- Clear the opening sightline. Keep purposeful equipment against side walls.
+	local winchNames = {
+		["Exposed drive coupling"] = true,
+		["Open coupling socket"] = true,
+		["Broken winch pipe"] = true,
+		["Bearing collar"] = true,
+		["Service plate latch"] = true,
+	}
+	local freightNames = {
+		["Freight cradle upright"] = true,
+		["Freight cradle foot"] = true,
+		["Freight cradle beam"] = true,
+		["Freight broken retaining arm"] = true,
+		["Spare steel panel 2"] = true,
+	}
+	for _, p in world:GetChildren() do
+		if p:IsA("BasePart") then
+			if p.Name:find("Winch") or p.Name:find("winch") or winchNames[p.Name] then
+				p.Position += Vector3.new(-16, 0, -9)
+			end
+			if freightNames[p.Name] or (p.Name == "Industrial stock rack" and p.Position.X > 0) then
+				p.Position += Vector3.new(18, 0, 0)
+			end
+			if
+				p.Name == "Ferrite mineral rib"
+				or p.Name == "Ferrite separator post"
+				or p.Name == "Ferrite separator beam"
+				or p.Name == "Separator feed tooth"
+				or p.Name == "Separator concrete plinth"
+				or p.Name == "Separator bearing pedestal"
+				or p.Name == "Separator load foot"
+				or p.Name == "Pedestal service bolt"
+				or p.Name == "Ferrite separator drum"
+				or p.Name == "Separator drive collar"
+				or p.Name == "Separator hopper throat"
+				or p.Name == "Hopper sloped cheek"
+				or p.Name == "Ferrite discharge chute"
+				or p.Name == "Stock retaining jaw"
+				or p.Name == "Separator ventilation grille"
+				or p.Name == "Separator inspection lamp"
+			then
+				p:Destroy()
+			end
+			if p.Name == "Hoist cable" or p.Name == "Open lifting jaw" then
+				p:Destroy()
+			end
+		end
+	end
+	local originalAtlas = workspace:FindFirstChild("Tidemark Atlas - Experimental Display")
+	if originalAtlas and originalAtlas:IsA("Model") then
+		originalAtlas:PivotTo(CFrame.new(-300, 0, 0))
+	end
+	sign("FERRITE / UPGRADE CURRENCY / NO AMMO", Vector3.new(27, 5, 10), amber, 15)
+	piece(
+		"Ferrite assay cabinet",
+		Vector3.new(7, 3, 3),
+		CFrame.new(28, 0.7, 13),
+		steel,
+		"LF_Gunmetal"
+	)
+	-- Paint a bypass around the boss's maintenance plinth to the research door.
+	for z = -134, -155, -7 do
+		piece("Research bypass marking", Vector3.new(2, 0.02, 0.25), CFrame.new(-8, -0.44, z), blue)
+	end
+
+	-- Bolt-on mechanical silhouettes; these remain part of the rigid procedural rig/wreck.
+	for _, model in world:GetChildren() do
+		if model:IsA("Model") and model:GetAttribute("ContractEnemy") and model.PrimaryPart then
+			local hull = model.PrimaryPart
+			local wide = if model.Name == "Separator Warden" then 4.3 else 1.6
+			for _, side in { -1, 1 } do
+				local guard = piece(
+					"Articulated shoulder guard",
+					Vector3.new(0.35, 1.6, 2.4),
+					hull.CFrame * CFrame.new(side * wide, 0.8, 0) * CFrame.Angles(0, 0, side * 0.25),
+					steel,
+					"LF_Gunmetal"
+				)
+				guard.Parent = model
+				for j = 1, 3 do
+					local vent = piece(
+						"Chassis cooling fin",
+						Vector3.new(0.2, 0.12, 1.6),
+						hull.CFrame * CFrame.new(side * (wide + 0.25), 0.2 + j * 0.3, 0),
+						copper
+					)
+					vent.Parent = model
+				end
+			end
+		end
+	end
 	-- Keep legacy objective billboards nearby; architectural signs supply long-range orientation.
 	for _, v in world:GetDescendants() do
 		if v:IsA("BillboardGui") then
@@ -55607,7 +55809,7 @@ return Environment
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX6b127d3d822e470db35b26606f8f2643">
+      <Item class="ModuleScript" referent="RBXe16293a32e3c4c2d957f729c4c1e5738">
         <Properties>
           <string name="Name">Generator</string>
           <string name="Source"><![CDATA[--!strict
@@ -55698,7 +55900,7 @@ return Generator
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Script" referent="RBX06d2bef7989f4fb48ab481bf25312112">
+      <Item class="Script" referent="RBX52fa405b968f46828f3b2c035612ce84">
         <Properties>
           <string name="Name">Main</string>
           <token name="RunContext">0</token>
@@ -55767,14 +55969,15 @@ for i, p in arena.deposits do
 	)
 end
 for i = 1, 3 do
-	local pos = Vector3.new(12 + (i - 2) * 1.8, 1.3, -5)
+	local pos = Vector3.new(28 + (i - 2) * 1.8, 3.05, 13)
 	local p = part(
 		"Ferrite seam " .. i,
-		Vector3.new(1.4, 2.2, 3),
+		Vector3.new(0.8, 1.6, 0.8),
 		CFrame.new(pos) * CFrame.Angles(0, 0, -0.25),
 		Color3.fromRGB(108, 47, 39),
 		Enum.Material.Slate
 	)
+	p.Shape, p.Material = Enum.PartType.Cylinder, Enum.Material.Metal
 	p:SetAttribute("Resource", "Ferrite")
 	p:SetAttribute("CurrencyOnly", true)
 	p:SetAttribute("NodeKey", "ferrite:" .. i)
@@ -56109,6 +56312,7 @@ end
 local function join(p: Player)
 	local s = {
 		ledger = Economy.new(),
+		contractCycle = contract.cycle,
 		held = {},
 		captures = {},
 		cooldowns = {},
@@ -56237,6 +56441,11 @@ local function sight(
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local ignore: { Instance } = { p.Character :: Model }
+	for _, v in world:GetChildren() do
+		if v:IsA("BasePart") and v.Name == "Loaded metal" then
+			table.insert(ignore, v)
+		end
+	end
 	if skipDepleted then
 		local s = states[p]
 		for _, d in deposits do
@@ -56823,6 +57032,14 @@ RunService.Heartbeat:Connect(function(dt)
 	training.step(dt)
 	for p, s in states do
 		local r = root(p)
+		if s.contractCycle ~= contract.cycle then
+			s.contractCycle = contract.cycle
+			clear(s)
+			s.ledger.induction, s.ledger.inductionKit = false, false
+			s.equipped, s.forge, s.volleyReadyAt = 1, false, 0
+			equip(p)
+			sync(p, "REPLAY / Rusthand fitted • recover the guarded Induction case again")
+		end
 		if r then
 			if s.droneActive then
 				if not s.drone then
@@ -57067,7 +57284,7 @@ end)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX4c621cfed97c44d4a8c24fbfd0720c1e">
+      <Item class="ModuleScript" referent="RBX98466459fb5a44d1b0d0ed643ff0ce36">
         <Properties>
           <string name="Name">Processing</string>
           <string name="Source"><![CDATA[--!strict
@@ -57185,7 +57402,7 @@ return Processing
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX6a05884e9c2b42e0a7c7252fb448fe0c">
+      <Item class="ModuleScript" referent="RBX4fabf7bbd7c04db999baec28efa6b316">
         <Properties>
           <string name="Name">Scavenger</string>
           <string name="Source"><![CDATA[--!strict
@@ -57321,7 +57538,7 @@ return Scavenger
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX125716789e9343708565fd4e7bd5e57d">
+      <Item class="ModuleScript" referent="RBX8826e20e95464f29aa701c1a7f69f60b">
         <Properties>
           <string name="Name">Supplies</string>
           <string name="Source"><![CDATA[--!strict
@@ -57337,7 +57554,6 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 	for _, d in table.clone(deposits) do
 		if d.part:GetAttribute("CombatSupply") then
 			local base, pos = d.part, d.part.Position
-			local heavy = base:GetAttribute("MetalClass") == "Heavy"
 			local station: any = {
 				stock = { d },
 				destinations = {},
@@ -57392,18 +57608,6 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 				steel,
 				Enum.Material.Neon
 			)
-			for i = 2, (if heavy then 1 else 3) do
-				local metal = base:Clone()
-				metal.Name = "Recycled steel offcut " .. i
-				metal.Parent = world
-				local key = d.key .. ":batch:" .. i
-				metal:SetAttribute("NodeKey", key)
-				table.insert(
-					station.stock,
-					{ part = metal, key = key, kind = "ammo", amount = 0, regrow = 0 }
-				)
-				table.insert(deposits, station.stock[#station.stock])
-			end
 			for i, item in station.stock do
 				station.destinations[i] = base.CFrame * CFrame.new((i - 1) * 1.25 - 1.25, 0, 0.5)
 				item.part.Transparency, item.part.CanQuery = 1, false
@@ -57477,8 +57681,6 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 		table.insert(drops, item)
 	end
 	local previousCycle = 1
-	local lastRecoveryCheck = 0
-	local recoveryAt: { [number]: number } = { [0] = 0, [1] = 0, [2] = 0 }
 	local function output(station: any, index: number, now: number)
 		local d = station.stock[index]
 		local destination = station.destinations[index]
@@ -57494,7 +57696,7 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 	function self.step(
 		now: number,
 		dt: number,
-		states: any,
+		_states: any,
 		_stage: number,
 		cycle: number,
 		powered: boolean
@@ -57519,6 +57721,19 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 				station.index += 1
 				station.nextOutput = now + 0.65
 			end
+			-- Each powered outlet keeps at most one ready piece and replaces consumed stock.
+			local first = station.stock[1]
+			if
+				on
+				and station.index > #station.stock
+				and first.part:GetAttribute("Depleted")
+				and now >= station.nextOutput
+			then
+				output(station, 1, now)
+				station.nextOutput = now + 3.5
+			elseif not first.part:GetAttribute("Depleted") then
+				station.nextOutput = now + 2.4
+			end
 			local available = 0
 			for _, d in station.stock do
 				if not d.part:GetAttribute("Depleted") then
@@ -57532,82 +57747,10 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 			station.lamp.Color = if on then mint else steel
 			station.text.Text = if not on
 				then "GENERATOR OFFLINE / EXTRACT SHAFT JAM"
-				else "FINITE BATCH / " .. available .. " READY"
+				else "FEED / " .. available .. " READY • AUTO 3.5s"
 			if on then
 				for _, roller in station.rollers do
 					roller.CFrame *= CFrame.Angles(dt * 4, 0, 0)
-				end
-			end
-		end
-		-- No top-ups while the area's crew has stock held, in flight, or recoverable on the ground.
-		if now - lastRecoveryCheck >= 0.5 then
-			lastRecoveryCheck = now
-			for zone = 0, 2 do
-				local needed, stock = false, false
-				local function inZone(z: number): boolean
-					return (if z > -57 then 0 else if z > -103 then 1 else 2) == zone
-				end
-				for player, state in states do
-					local r = player.Character
-						and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-					local h = player.Character
-						and player.Character:FindFirstChildOfClass("Humanoid")
-					if r and h and h.Health > 0 and inZone(r.Position.Z) then
-						needed = true
-						if #state.held > 0 then
-							stock = true
-						end
-					end
-				end
-				for _, d in deposits do
-					if
-						d.part.Parent
-						and inZone(d.part.Position.Z)
-						and d.kind ~= "ferrite"
-						and not d.part:GetAttribute("Depleted")
-						and not d.part:GetAttribute("ExtractionLocked")
-						and not d.part:GetAttribute("QuestComponent")
-					then
-						-- A heavy wreck does not strand a Rusthand-only crew.
-						local usable = d.part:GetAttribute("MetalClass") ~= "Heavy"
-						for pl, state in states do
-							local rr = pl.Character
-								and pl.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-							local hh = pl.Character
-								and pl.Character:FindFirstChildOfClass("Humanoid")
-							usable = usable
-								or (
-									rr ~= nil
-									and hh ~= nil
-									and hh.Health > 0
-									and inZone(rr.Position.Z)
-									and state.equipped == 2
-								)
-						end
-						stock = stock or usable
-					end
-				end
-				for _, v in world:GetChildren() do
-					if v:IsA("BasePart") and v.Name == "Loaded metal" and inZone(v.Position.Z) then
-						stock = true
-					end
-				end
-				if not needed or stock then
-					recoveryAt[zone] = now + 16
-				elseif now >= (recoveryAt[zone] or 0) then
-					for _, station in stations do
-						if
-							station.zone == zone
-							and station.started
-							and station.index > #station.stock
-							and station.stock[1].part:GetAttribute("MetalClass") ~= "Heavy"
-						then
-							output(station, 1, now)
-							recoveryAt[zone] = now + 16
-							station.text.Text = "EMERGENCY RECOVERY / ONE OFFCUT"
-							break
-						end
-					end
 				end
 			end
 		end
@@ -57629,7 +57772,7 @@ return Supplies
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXc85e3168040941f98a8caa33c831a5c5">
+      <Item class="ModuleScript" referent="RBXb157b4cbb90f40e9ab87781dd10146c2">
         <Properties>
           <string name="Name">Training</string>
           <string name="Source"><![CDATA[--!strict
@@ -57711,7 +57854,7 @@ return Training
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBXa34c09e6200e4bf4838430cbb9bdfa44">
+      <Item class="ModuleScript" referent="RBXc2191827b8184cac88095fc3230d573b">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict
@@ -57896,7 +58039,7 @@ return World
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX4a3ab66b4efa42e1bffa665c9462347d">
+      <Item class="ModuleScript" referent="RBX258f287ae8b4440e9f87e04b3760e4ca">
         <Properties>
           <string name="Name">Wrecks</string>
           <string name="Source"><![CDATA[--!strict
@@ -57956,7 +58099,7 @@ function Wrecks.build(world: Instance, deposits: { any }, motion: RemoteEvent): 
 		table.insert(active, d)
 		for _, p in model:GetDescendants() do
 			if p:IsA("BasePart") then
-				p.Transparency, p.CanQuery = 1, false
+				p.Transparency, p.CanQuery, p.CanCollide, p.CanTouch = 1, false, false, false
 			end
 		end
 		motion:FireAllClients({

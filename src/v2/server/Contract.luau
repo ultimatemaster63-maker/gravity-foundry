@@ -615,7 +615,7 @@ function Contract.build(
 		for _, v in e.model:GetDescendants() do
 			if v:IsA("BasePart") then
 				v.Transparency = 0
-				v.CanQuery = true
+				v.CanQuery = not v:GetAttribute("CameraFade")
 			end
 		end
 		for _, c in e.components do
@@ -675,6 +675,7 @@ function Contract.build(
 			end
 			core:SetAttribute("Depleted", true)
 			coreLight.Brightness = 0
+			motion:FireAllClients({ kind = "mechanical", position = core.Position, shutdown = true })
 			self.coreSecured, self.stage = true, 3
 			prompt.Enabled = true
 			prompt.ObjectText = "Unique core secured / restart the facility"
@@ -997,7 +998,7 @@ function Contract.build(
 			e.model,
 			if e == boss
 				then (if boss.phase == 2
-					then "Warden_InductionLance"
+					then (if e.shots % 2 == 0 then "Warden_CrossSweep" else "Warden_InductionLance")
 					else if e.shots % 2 == 0 then "Warden_Press" else "Warden_Sweep")
 				else "Robot_Attack"
 		)
@@ -1033,6 +1034,7 @@ function Contract.build(
 		)
 		warning.Material, warning.Transparency, warning.CanCollide, warning.CanQuery =
 			Enum.Material.Neon, 0.62, false, false
+		motion:FireAllClients({ kind = "mechanical", position = e.eye.Position, attack = true })
 		e.warning = warning
 		e.model:SetAttribute(
 			"AttackPattern",

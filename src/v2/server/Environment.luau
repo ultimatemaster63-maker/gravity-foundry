@@ -503,11 +503,25 @@ function Environment.build(world: Instance, part: any)
 			if freightNames[p.Name] or (p.Name == "Industrial stock rack" and p.Position.X > 0) then
 				p.Position += Vector3.new(18, 0, 0)
 			end
-			if p.Name:find("Ferrite mineral rib") then
-				p.Position += Vector3.new(16, 0, 18)
-			end
-			if p.Name:find("Ferrite separator") or p.Name == "Separator feed tooth" then
-				p.Position += Vector3.new(16, 0, 18)
+			if
+				p.Name == "Ferrite mineral rib"
+				or p.Name == "Ferrite separator post"
+				or p.Name == "Ferrite separator beam"
+				or p.Name == "Separator feed tooth"
+				or p.Name == "Separator concrete plinth"
+				or p.Name == "Separator bearing pedestal"
+				or p.Name == "Separator load foot"
+				or p.Name == "Pedestal service bolt"
+				or p.Name == "Ferrite separator drum"
+				or p.Name == "Separator drive collar"
+				or p.Name == "Separator hopper throat"
+				or p.Name == "Hopper sloped cheek"
+				or p.Name == "Ferrite discharge chute"
+				or p.Name == "Stock retaining jaw"
+				or p.Name == "Separator ventilation grille"
+				or p.Name == "Separator inspection lamp"
+			then
+				p:Destroy()
 			end
 			if p.Name == "Hoist cable" or p.Name == "Open lifting jaw" then
 				p:Destroy()
@@ -529,6 +543,33 @@ function Environment.build(world: Instance, part: any)
 	-- Paint a bypass around the boss's maintenance plinth to the research door.
 	for z = -134, -155, -7 do
 		piece("Research bypass marking", Vector3.new(2, 0.02, 0.25), CFrame.new(-8, -0.44, z), blue)
+	end
+
+	-- Bolt-on mechanical silhouettes; these remain part of the rigid procedural rig/wreck.
+	for _, model in world:GetChildren() do
+		if model:IsA("Model") and model:GetAttribute("ContractEnemy") and model.PrimaryPart then
+			local hull = model.PrimaryPart
+			local wide = if model.Name == "Separator Warden" then 4.3 else 1.6
+			for _, side in { -1, 1 } do
+				local guard = piece(
+					"Articulated shoulder guard",
+					Vector3.new(0.35, 1.6, 2.4),
+					hull.CFrame * CFrame.new(side * wide, 0.8, 0) * CFrame.Angles(0, 0, side * 0.25),
+					steel,
+					"LF_Gunmetal"
+				)
+				guard.Parent = model
+				for j = 1, 3 do
+					local vent = piece(
+						"Chassis cooling fin",
+						Vector3.new(0.2, 0.12, 1.6),
+						hull.CFrame * CFrame.new(side * (wide + 0.25), 0.2 + j * 0.3, 0),
+						copper
+					)
+					vent.Parent = model
+				end
+			end
+		end
 	end
 	-- Keep legacy objective billboards nearby; architectural signs supply long-range orientation.
 	for _, v in world:GetDescendants() do

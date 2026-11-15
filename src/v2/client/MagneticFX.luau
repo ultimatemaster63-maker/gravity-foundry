@@ -255,7 +255,7 @@ local function launch(data: any, metal: BasePart, event: any)
 		if data.actor == player then
 			recoil = if metal:GetAttribute("Volley")
 				then 0.24
-				else if data.heavy then 0.16 else 0.08
+				else if data.heavy then 0.19 else 0.08
 		end
 	end
 end
@@ -383,6 +383,31 @@ function FX.impact(event: any)
 	Debris:AddItem(anchor, 0.6)
 end
 function FX.event(event: any)
+	if event.kind == "mechanical" then
+		if (workspace.CurrentCamera.CFrame.Position - event.position).Magnitude > 100 then
+			return
+		end
+		local count = if event.shutdown then 3 else 1
+		for i = 1, count do
+			task.delay((i - 1) * 0.18, function()
+				if not folder.Parent then
+					return
+				end
+				local p = cosmetic("Mechanical contact discharge", Vector3.one * 0.03, white)
+				p.Transparency = 1
+				p.Position = event.position + Vector3.new((i - 2) * 0.35, 0, 0)
+				burst(
+					p,
+					if event.shutdown then Color3.fromRGB(85, 166, 211) else amber,
+					if event.shutdown then 4 else 3,
+					0.13,
+					if event.shutdown then 4 else 2
+				)
+				Debris:AddItem(p, 0.35)
+			end)
+		end
+		return
+	end
 	if event.kind == "impact" then
 		FX.impact(event)
 		return
@@ -538,7 +563,7 @@ RunService:BindToRenderStep(
 			acquisition.a.Position, acquisition.b.Position = direction * 0.65, direction * 0.18
 			acquisition.line.Color =
 				ColorSequence.new(if targetStatus == "READY" then profile.color else amber)
-			acquisition.line.Enabled = true
+			acquisition.line.Enabled = targetStatus == "READY"
 		else
 			if acquisition then
 				acquisition.line.Enabled = false

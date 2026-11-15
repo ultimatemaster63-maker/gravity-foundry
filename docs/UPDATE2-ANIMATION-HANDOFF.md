@@ -15,8 +15,9 @@ For authored delivery, duplicate the model into an animation-only reference rig.
 | Clip | Model / moving parts | Gameplay timing to preserve |
 | --- | --- | --- |
 | `Warden_Sweep` | Warden root lean, left/right jaw arms, optic, bearings | 0–1.4 s readable anticipation with aim committed at the start; strike at 1.4 s; recovery/extraction window to 4.2 s. No tracking during the tell. Left regulator removal removes the wide sweep footprint. |
-| `Warden_Press` | Jaw arms, feet, upper chassis | 1.4 s windup; mechanical downstroke at strike; recoil then 2.8 s recovery. Right regulator removal shortens the long press footprint. |
+| `Warden_Press` | Jaw arms, feet, upper chassis | 1.35 s windup; mechanical downstroke at strike; recoil then 1.8 s recovery. Right regulator removal shortens the long press footprint. |
 | `Warden_InductionLance` | Central assembly, optic, coil mounts | Stage 2: 1.4 s locked, narrow 5 × 24 stud floor warning; firing at the strike; 2.8 s recovery. Never move the actual damage area from an animation marker. |
+| `Warden_CrossSweep` | Central assembly, jaw arms and coil mounts | Stage 2 alternates with the lance. 1.1 s locked tell, 24 � 5 stud lateral floor footprint, 1.4 s recovery. Use `AttackPattern` and `AnimationCueRequested`; damage uses the actual floor marker. |
 | `Warden_RegulatorLeft` / `Warden_RegulatorRight` | Corresponding shoulder/bearing, chassis and jaw | Immediate mechanical recoil on extraction; 0.15–0.35 s initial snap, settle within the 2.8 s stagger. Leave the extracted piece to the magnetic system. |
 | `Warden_CompartmentOpen` | Two named `Warden central armour shutter` parts; vent blades optional | Both regulators gone: 1.2 s outward shutter travel (~2.3 studs sideways, ~46° yaw); reveal central assembly. No new invulnerability phase. |
 | `Warden_CoreExposed` | Central socket, optic and shutters | Central integrity reaches zero: quick latch release; hold core socket unobstructed. Core extraction is a player action, never an automatic animation event. |
@@ -25,7 +26,7 @@ For authored delivery, duplicate the model into an animation-only reference rig.
 | `Robot_Collapse_Sentry` | Inspection / loading / interlock hull, barrels or stabilisers | ~0.75 s collapse. Separate versions may share timing. No root flight or uncontrolled detached colliders. |
 | `Robot_MagneticLift` | Whole wreck with optional limb settle | Induction uses the configured heavy pull duration; subtle initial resistance, then compact body settle. Preserve one authoritative root and all body offsets through capture and launch. |
 
-Optional: `Induction_PullHeavy`, `Induction_ReleaseWreck`, `Generator_Start`, `Recycler_Discharge`, `Annex_GantryRelease`. The generator ramps up over 1.5 s; each offcut travels from the discharge throat for 1.1 s, spaced 0.65 s apart. These beats already exist procedurally and are lower priority.
+Optional: `Induction_PullHeavy`, `Induction_ReleaseWreck`, `Generator_Start`, `Recycler_Discharge`, `Annex_GantryRelease`. The generator ramps up over 1.5 s; each replacement offcut travels from the discharge throat for 1.1 s after a 2.4 s refill delay; each outlet keeps only one available piece. These beats already exist procedurally and are lower priority.
 
 ## Delivery format
 
