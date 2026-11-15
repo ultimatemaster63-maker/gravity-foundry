@@ -1,3 +1,5 @@
+> Current rules and verification: see [UPDATE2-CORRECTIONS.md](UPDATE2-CORRECTIONS.md). This older milestone report describes superseded finite-batch and replay-retained-equipment behaviour.
+
 # Gravity Foundry V2 — Update 2 with industrial presentation pass
 
 15 November 2026. Branch `development/gravity-foundry-v2`. Local playable delivery; no experience publication.
