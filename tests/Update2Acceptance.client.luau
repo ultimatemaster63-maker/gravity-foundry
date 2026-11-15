@@ -22,7 +22,7 @@ local function request(action: string, value: any?)
 end
 local function move(pos: Vector3)
 	player.Character:PivotTo(CFrame.new(pos))
-	task.wait(0.3)
+	task.wait(1)
 end
 local function source(key: string): BasePart
 	for _, p in world:GetChildren() do
@@ -41,7 +41,7 @@ local function trigger(name: string)
 	local prompt = p:FindFirstChildOfClass("ProximityPrompt")
 	assert(prompt and prompt.Enabled, "disabled prompt " .. name)
 	prompt:InputHoldBegin()
-	task.wait(0.15)
+	task.wait(0.3)
 	prompt:InputHoldEnd()
 	task.wait(0.8)
 	request("state")
@@ -57,11 +57,9 @@ local function reload(zone: number)
 			if
 				p:IsA("BasePart")
 				and p:GetAttribute("NodeKey")
-				and (p:GetAttribute("CombatSupply") or string.sub(
-					p:GetAttribute("NodeKey") or "",
-					1,
-					5
-				) == "drop:")
+				and ((p:GetAttribute("Wreck") and latest.stored == 0 and latest.equipped == 2) or p:GetAttribute(
+					"CombatSupply"
+				) or string.sub(p:GetAttribute("NodeKey") or "", 1, 5) == "drop:")
 				and not p:GetAttribute("Depleted")
 				and not p:GetAttribute("ExtractionLocked")
 				and (p:GetAttribute("MetalClass") ~= "Heavy" or latest.equipped == 2)
@@ -216,6 +214,10 @@ task.spawn(function()
 			request("launch", assembly.Position)
 		end
 		check(boss:GetAttribute("BossPhase") == 3, "central assembly weakened; core extractable")
+		-- Fill with a wreck when loose metal is exhausted; held rounds correctly suppress emergency output.
+		while latest.stored > 0 do
+			request("launch", Vector3.new(0, 16, -132))
+		end
 		while latest.stored < latest.capacity do
 			reload(2)
 		end
@@ -235,6 +237,13 @@ task.spawn(function()
 		check(
 			latest.researchComplete and player:GetAttribute("V2ResonanceResearch") == true,
 			"Tier 3 research recorded without granting third gauntlet"
+		)
+		trigger("Atlas coupling console")
+		check(
+			latest.atlasCalibrated
+				and player:GetAttribute("V2AtlasCalibrated") == true
+				and latest.equipped == 2,
+			"Atlas coupling calibrated while retaining Induction and unique core"
 		)
 	end)
 	dodge:Disconnect()

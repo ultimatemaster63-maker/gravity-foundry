@@ -28,7 +28,11 @@ function Environment.build(world: Instance, part: any)
 				then Enum.Material.DiamondPlate
 				else Enum.Material.Metal
 			p.MaterialVariant = variant
-			p.Color = Color3.new(1, 1, 1)
+			p.Color = if variant == "LF_Gunmetal"
+				then Color3.fromRGB(104, 113, 125)
+				else if variant == "LF_SteelPlates"
+					then Color3.fromRGB(164, 174, 183)
+					else Color3.fromRGB(170, 184, 195)
 		end
 		return p
 	end
@@ -207,6 +211,20 @@ function Environment.build(world: Instance, part: any)
 			)
 		end
 		asset("LF_Valve01", CFrame.new(side * 24, 5, -79) * CFrame.Angles(0, math.pi / 2, 0), 1.25)
+		local branch = piece(
+			"Loading valve pressure branch",
+			Vector3.new(24, 0.3, 0.3),
+			CFrame.new(side * 24, 5.8, -79) * CFrame.Angles(0, math.pi / 2, 0),
+			copper
+		)
+		branch.Shape = Enum.PartType.Cylinder
+		local riser = piece(
+			"Loading valve manifold riser",
+			Vector3.new(4.2, 0.3, 0.3),
+			CFrame.new(side * 24, 7.9, -79) * CFrame.Angles(0, 0, math.pi / 2),
+			copper
+		)
+		riser.Shape = Enum.PartType.Cylinder
 	end
 	for _, z in { -66, -82, -98 } do
 		piece(
@@ -271,6 +289,27 @@ function Environment.build(world: Instance, part: any)
 		fixture(Vector3.new(0, 26, z), 8, blue, true)
 	end
 	sign("03 / MAGNETIC SEPARATION", Vector3.new(0, 18, -105), blue, 24)
+	piece(
+		"Separator upper service bulkhead",
+		Vector3.new(56, 14, 0.5),
+		CFrame.new(0, 20, -158),
+		steel,
+		"LF_Gunmetal"
+	)
+	local glass = piece(
+		"Separator clerestory glazing",
+		Vector3.new(14, 0.15, 52),
+		CFrame.new(0, 27, -132),
+		Color3.fromRGB(107, 148, 169)
+	)
+	glass.Material, glass.Transparency = Enum.Material.Glass, 0.58
+	local yardGlass = piece(
+		"Inspection skylight glazing",
+		Vector3.new(7, 0.15, 42),
+		CFrame.new(0, 21.8, -32),
+		Color3.fromRGB(126, 163, 176)
+	)
+	yardGlass.Material, yardGlass.Transparency = Enum.Material.Glass, 0.65
 	-- Steel service plates form a consistent lower-value combat floor, with quiet route edges.
 	for _, area in { { z = -78, length = 42 }, { z = -131, length = 54 } } do
 		for x = -20, 20, 8 do
@@ -315,6 +354,13 @@ function Environment.build(world: Instance, part: any)
 		)
 	end
 	fixture(Vector3.new(0, 13, -179), 7, Color3.fromRGB(158, 192, 224), true)
+	local annexGlass = piece(
+		"Annex central inspection glazing",
+		Vector3.new(17, 0.2, 32),
+		CFrame.new(0, 12, -175),
+		Color3.fromRGB(87, 116, 138)
+	)
+	annexGlass.Material, annexGlass.Transparency = Enum.Material.Glass, 0.38
 	sign("04 / ATLAS RESONANCE LAB", Vector3.new(0, 9, -160.3), blue, 20)
 	for _, side in { -1, 1 } do
 		piece(
@@ -331,6 +377,57 @@ function Environment.build(world: Instance, part: any)
 			copper
 		)
 	end
+	local display = workspace:FindFirstChild("Tidemark Atlas - Experimental Display")
+	local atlas = display and display:FindFirstChild("Atlas V4")
+	if atlas and atlas:IsA("Model") then
+		for _, p in world:GetChildren() do
+			if
+				p:IsA("BasePart")
+				and p.Position.X > 10
+				and p.Position.Z < -170
+				and (
+					p.Name == "Resonance research column"
+					or p.Name == "Resonance coil light"
+					or p.Name == "Resonance coil lamination"
+				)
+			then
+				p.Transparency = 1
+				p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+				for _, v in p:GetChildren() do
+					if v:IsA("Light") then
+						v.Enabled = false
+					end
+				end
+			end
+		end
+		local model = atlas:Clone()
+		model.Name, model.Parent = "Atlas research demonstrator", root
+		model.PrimaryPart = nil
+		local cf, size = model:GetBoundingBox()
+		model.WorldPivot = CFrame.new(cf.Position - Vector3.yAxis * size.Y / 2)
+		model:PivotTo(CFrame.new(16, 0.45, -180) * CFrame.Angles(0, -0.25, 0))
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+			end
+		end
+		piece(
+			"Atlas diagnostic test plinth",
+			Vector3.new(12, 0.8, 6),
+			CFrame.new(16, 0, -180),
+			steel,
+			"LF_Gunmetal"
+		)
+		sign("ATLAS / LOAD-FRAME PROTOTYPE", Vector3.new(16, 8, -183), blue, 13)
+		fixture(Vector3.new(16, 10, -180), 5, blue, true)
+	end
+	piece(
+		"Forge service inspection landing",
+		Vector3.new(4.5, 0.3, 5),
+		CFrame.new(-29, 2.2, 8),
+		edge,
+		"LF_SteelPlates"
+	)
 	-- Keep legacy objective billboards nearby; architectural signs supply long-range orientation.
 	for _, v in world:GetDescendants() do
 		if v:IsA("BillboardGui") then

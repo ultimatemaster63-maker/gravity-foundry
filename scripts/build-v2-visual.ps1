@@ -16,6 +16,12 @@ try {
     & "$env:USERPROFILE/.rokit/bin/rojo.exe" build v2.project.json -o build/V2-Code.rbxlx
     if ($LASTEXITCODE -ne 0) { throw 'Rojo build failed' }
     [xml]$scene = Get-Content -LiteralPath $Scenery -Raw -Encoding UTF8
+    # Imported PBR source maps are authoritative. Do not ship Studio's stale generated pack cache.
+    foreach ($variant in @($scene.SelectNodes("//Item[@class='MaterialVariant'][starts-with(Properties/string[@name='Name'],'LF_')]"))) {
+        foreach ($cache in @($variant.SelectNodes("Properties/Content[@name='TexturePackContent']"))) {
+            $cache.InnerXml = '<null />'
+        }
+    }
     [xml]$code = Get-Content -LiteralPath build/V2-Code.rbxlx -Raw -Encoding UTF8
     # Replace only the three mapped code folders; preserve Studio scenery and settings.
     foreach ($mapping in @(

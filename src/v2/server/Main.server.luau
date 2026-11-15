@@ -318,6 +318,7 @@ local function sync(p: Player, message: string?, reward: any?)
 		coreSecured = if contract then contract.coreSecured else false,
 		annexReleased = if contract then contract.annex.released else false,
 		researchComplete = if contract then contract.annex.complete else false,
+		atlasCalibrated = if contract then contract.annex.atlasCalibrated else false,
 		contractStage = if contract then contract.stage else 0,
 		contractCycle = if contract then contract.cycle else 1,
 	})
@@ -332,7 +333,10 @@ contract = require(script.Parent.Contract).build(
 		if not s then
 			return
 		end
-		if key:match(":core$") then
+		if key:match(":atlas$") then
+			s.ledger.atlasCalibrated = true
+			p:SetAttribute("V2AtlasCalibrated", true)
+		elseif key:match(":core$") then
 			s.ledger.wardenCore = true
 			p:SetAttribute("V2WardenCore", true)
 		elseif key:match(":research$") then
@@ -348,8 +352,9 @@ contract = require(script.Parent.Contract).build(
 		end
 		sync(
 			p,
-			if key:match(":core$")
-				then "WARDEN CORE SECURED • Resonance annex unlocked"
+			if key:match(":atlas$")
+				then "ATLAS COUPLING CALIBRATED • core retained for future load-frame assembly"
+				elseif key:match(":core$") then "WARDEN CORE SECURED • Resonance annex unlocked"
 				elseif
 					key:match(":research$")
 				then "RESONANCE SCHEMATIC RECORDED • core retained for future Tier 3 assembly"
@@ -432,6 +437,10 @@ local function join(p: Player)
 	if contract.coreSecured then
 		s.ledger.wardenCore = true
 		p:SetAttribute("V2WardenCore", true)
+	end
+	if contract.annex.atlasCalibrated then
+		s.ledger.atlasCalibrated = true
+		p:SetAttribute("V2AtlasCalibrated", true)
 	end
 	if contract.annex.complete then
 		s.ledger.resonanceResearch = true
@@ -792,7 +801,8 @@ remote.OnServerEvent:Connect(function(p: Player, action: any, aim: any)
 		return
 	end
 	if
-		s.volley and (action == "buy" or action == "equip" or action == "pull" or action == "forge")
+		s.volley
+		and (action == "buy" or action == "equip" or action == "pull" or action == "forge")
 	then
 		return
 	end

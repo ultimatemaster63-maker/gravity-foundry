@@ -27,9 +27,14 @@ function Objectives.describe(
 	end
 	local stage = s.contractStage or 0
 	if stage == 4 then
-		if s.researchComplete then
+		if s.researchComplete and not s.atlasCalibrated then
+			return 14,
+				"CALIBRATE THE ATLAS COUPLING",
+				"Core analysis complete. F at the prototype coupling console.",
+				"Atlas coupling console"
+		elseif s.researchComplete then
 			return 13,
-				"RESONANCE SCHEMATIC SECURED",
+				"ATLAS RESEARCH SECURED",
 				"Core retained. Tier 3 assembly awaits the next sector.",
 				"Resonance research cradle"
 		elseif not s.annexReleased then

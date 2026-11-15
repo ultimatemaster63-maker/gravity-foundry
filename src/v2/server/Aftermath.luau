@@ -115,7 +115,57 @@ function Aftermath.build(part: any, _world: Instance, reward: any): any
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText, prompt.ObjectText, prompt.KeyboardKeyCode, prompt.MaxActivationDistance, prompt.RequiresLineOfSight, prompt.Enabled, prompt.Parent =
 		"Analyse Warden core", "Tier 3 research cradle", Enum.KeyCode.F, 9, false, false, console
-	local self: any = { brake = brake, opened = false, released = false, complete = false }
+	local couplingConsole = make(
+		"Atlas coupling console",
+		Vector3.new(2.4, 2.6, 1.5),
+		Vector3.new(11.5, 1, -175),
+		steel
+	)
+	local calibration = Instance.new("ProximityPrompt")
+	calibration.ActionText, calibration.ObjectText, calibration.KeyboardKeyCode, calibration.MaxActivationDistance, calibration.RequiresLineOfSight, calibration.Enabled, calibration.Parent =
+		"Calibrate Atlas coupling",
+		"Core resonance recorded / prototype test only",
+		Enum.KeyCode.F,
+		9,
+		false,
+		false,
+		couplingConsole
+	local couplingLight = make(
+		"Atlas calibrated coupling light",
+		Vector3.new(0.25, 1.6, 0.25),
+		Vector3.new(11.5, 3, -175),
+		Color3.fromRGB(34, 65, 80)
+	)
+	couplingLight.Material = Enum.Material.Neon
+	local self: any = {
+		brake = brake,
+		opened = false,
+		released = false,
+		complete = false,
+		atlasCalibrated = false,
+	}
+	calibration.Triggered:Connect(function(player: Player)
+		local r = player.Character
+			and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if
+			not self.complete
+			or self.atlasCalibrated
+			or not r
+			or not h
+			or h.Health <= 0
+			or (r.Position - couplingConsole.Position).Magnitude > 9
+		then
+			return
+		end
+		self.atlasCalibrated = true
+		calibration.Enabled = false
+		couplingLight.Color = Color3.fromRGB(93, 190, 222)
+		text.Text = "ATLAS COUPLING CALIBRATED\nCORE RETAINED / ASSEMBLY SECTOR REQUIRED"
+		for _, p in game:GetService("Players"):GetPlayers() do
+			reward(p, "atlas", 0, 0)
+		end
+	end)
 	function self.unlock()
 		self.opened = true
 		sample.Transparency = 0.65
@@ -154,6 +204,7 @@ function Aftermath.build(part: any, _world: Instance, reward: any): any
 			return
 		end
 		self.complete = true
+		calibration.Enabled = true
 		sample.Transparency = 0.15
 		local tone = Instance.new("Sound")
 		tone.SoundId, tone.Volume, tone.Parent =
