@@ -479,6 +479,57 @@ function Environment.build(world: Instance, part: any)
 			end
 		end
 	end
+
+	-- Clear the opening sightline. Keep purposeful equipment against side walls.
+	local winchNames = {
+		["Exposed drive coupling"] = true,
+		["Open coupling socket"] = true,
+		["Broken winch pipe"] = true,
+		["Bearing collar"] = true,
+		["Service plate latch"] = true,
+	}
+	local freightNames = {
+		["Freight cradle upright"] = true,
+		["Freight cradle foot"] = true,
+		["Freight cradle beam"] = true,
+		["Freight broken retaining arm"] = true,
+		["Spare steel panel 2"] = true,
+	}
+	for _, p in world:GetChildren() do
+		if p:IsA("BasePart") then
+			if p.Name:find("Winch") or p.Name:find("winch") or winchNames[p.Name] then
+				p.Position += Vector3.new(-16, 0, -9)
+			end
+			if freightNames[p.Name] or (p.Name == "Industrial stock rack" and p.Position.X > 0) then
+				p.Position += Vector3.new(18, 0, 0)
+			end
+			if p.Name:find("Ferrite mineral rib") then
+				p.Position += Vector3.new(16, 0, 18)
+			end
+			if p.Name:find("Ferrite separator") or p.Name == "Separator feed tooth" then
+				p.Position += Vector3.new(16, 0, 18)
+			end
+			if p.Name == "Hoist cable" or p.Name == "Open lifting jaw" then
+				p:Destroy()
+			end
+		end
+	end
+	local originalAtlas = workspace:FindFirstChild("Tidemark Atlas - Experimental Display")
+	if originalAtlas and originalAtlas:IsA("Model") then
+		originalAtlas:PivotTo(CFrame.new(-300, 0, 0))
+	end
+	sign("FERRITE / UPGRADE CURRENCY / NO AMMO", Vector3.new(27, 5, 10), amber, 15)
+	piece(
+		"Ferrite assay cabinet",
+		Vector3.new(7, 3, 3),
+		CFrame.new(28, 0.7, 13),
+		steel,
+		"LF_Gunmetal"
+	)
+	-- Paint a bypass around the boss's maintenance plinth to the research door.
+	for z = -134, -155, -7 do
+		piece("Research bypass marking", Vector3.new(2, 0.02, 0.25), CFrame.new(-8, -0.44, z), blue)
+	end
 	-- Keep legacy objective billboards nearby; architectural signs supply long-range orientation.
 	for _, v in world:GetDescendants() do
 		if v:IsA("BillboardGui") then

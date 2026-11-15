@@ -238,6 +238,47 @@ function Contract.build(
 	end
 	local kit =
 		shape("Induction kit locker", Vector3.new(2.5, 2, 2), Vector3.new(-18, 2, -90), ceramic)
+
+	kit.Size = Vector3.new(4.8, 2.3, 2.6)
+	kit.Color = steel
+	local function casePiece(name, size, offset, color)
+		local p = shape(name, size, kit.Position + offset, color)
+		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+		return p
+	end
+	casePiece(
+		"Induction case recessed lid",
+		Vector3.new(4.5, 0.18, 2.3),
+		Vector3.new(0, 1.2, 0),
+		ceramic
+	)
+	for _, side in { -1, 1 } do
+		casePiece(
+			"Induction case reinforced end",
+			Vector3.new(0.3, 2.6, 2.9),
+			Vector3.new(side * 2.3, 0, 0),
+			steel
+		)
+		casePiece(
+			"Induction case locking latch",
+			Vector3.new(0.35, 0.7, 0.18),
+			Vector3.new(side * 1.5, 0.7, 1.4),
+			copper
+		)
+	end
+	casePiece(
+		"Induction case carry handle",
+		Vector3.new(1.5, 0.2, 0.25),
+		Vector3.new(0, 1.5, 0),
+		copper
+	)
+	local caseLamp = casePiece(
+		"Induction case security lamp",
+		Vector3.new(0.8, 0.12, 0.1),
+		Vector3.new(0, 0.7, 1.4),
+		amber
+	)
+	caseLamp.Material = Enum.Material.Neon
 	local kitPrompt = Instance.new("ProximityPrompt")
 	kitPrompt.KeyboardKeyCode, kitPrompt.MaxActivationDistance, kitPrompt.RequiresLineOfSight =
 		Enum.KeyCode.F, 9, false
@@ -409,7 +450,7 @@ function Contract.build(
 	end
 	local carrier = makeEnemy("Shield Carrier", Vector3.new(3, 3.2, -78), 144, "carrier")
 	local gunner = makeEnemy("Loading Sentry", Vector3.new(-12, 4, -90), 108, "gunner")
-	local boss = makeEnemy("Separator Warden", Vector3.new(0, 6, -148), 432, "warden")
+	local boss = makeEnemy("Separator Warden", Vector3.new(10, 6, -142), 432, "warden")
 	self.boss = boss
 	boss.phase, boss.integrity = 1, 144
 	boss.model:SetAttribute("BossPhase", 1)
@@ -853,6 +894,7 @@ function Contract.build(
 					elseif (e == carrier or e == gunner) and carrier.hp == 0 and gunner.hp == 0 then
 						self.securityCleared = true
 						kitPrompt.Enabled = true
+						caseLamp.Color = mint
 						kitLabel.Text = "SECURITY DISABLED / F TO RECOVER KIT"
 					end
 				end
@@ -883,6 +925,14 @@ function Contract.build(
 				end
 			end
 			self.cycle += 1
+			for _, other in Players:GetPlayers() do
+				other:SetAttribute("V2InductionOwned", false)
+			end
+			for _, item in world:GetChildren() do
+				if item:IsA("BasePart") and item.Name == "Loaded metal" then
+					item:Destroy()
+				end
+			end
 			generator.stop()
 			world:SetAttribute("FeedPowered", false)
 			boss.phase, boss.integrity = 1, 144
@@ -899,6 +949,7 @@ function Contract.build(
 			coupling.Transparency, coupling.CanQuery = 0, true
 			feedLabel.Text = "HOLD E / REMOVE FEED JAM"
 			kitPrompt.Enabled = false
+			caseLamp.Color = amber
 			kitLabel.Text = "INDUCTION KIT / SECURITY LOCKED"
 			for _, d in self.sources do
 				if d.part:GetAttribute("CombatSupply") then
@@ -935,9 +986,9 @@ function Contract.build(
 			end
 			rewardCrew("restart", 90, 0)
 			terminalText.Text =
-				"ANNEX OPEN / EXPLORE BEYOND THE WARDEN\nF / OPTIONAL REPLAY • CORE + GEAR RETAINED"
+				"ANNEX OPEN / EXPLORE BEYOND THE WARDEN\nF / OPTIONAL REPLAY • CORE RETAINED / REPLAY RESETS GEAR"
 			prompt.ActionText, prompt.ObjectText =
-				"Replay contract", "Whole crew at terminal • upgrades retained"
+				"Replay contract", "Whole crew required • Rusthand restart"
 		end
 	end)
 	local function attack(e: any, target: Vector3, now: number)
@@ -950,14 +1001,19 @@ function Contract.build(
 					else if e.shots % 2 == 0 then "Warden_Press" else "Warden_Sweep")
 				else "Robot_Attack"
 		)
-		e.windup = now + (if e == boss then 1.4 else if e == carrier then 1.0 else 0.85)
+		e.windup = now
+			+ (
+				if e == boss
+					then (if boss.phase == 2 then 1.1 else 1.35)
+					else if e == carrier then 1.0 else 0.85
+			)
 		e.target = target
 		e.attackCycle = self.cycle
 		local warning = shape(
 			"Committed machine attack",
 			Vector3.new(
 				if e == boss and boss.phase >= 2
-					then 5
+					then (if e.shots % 2 == 0 then 24 else 5)
 					elseif e == carrier then 8
 					elseif e == boss and e.shots % 2 == 0 and not e.components[1].part:GetAttribute(
 						"Depleted"
@@ -965,7 +1021,7 @@ function Contract.build(
 					else 8,
 				0.06,
 				if e == boss and boss.phase == 2
-					then 24
+					then (if e.shots % 2 == 0 then 5 else 24)
 					elseif e == gunner then 18
 					else if e == boss
 							and not e.components[2].part:GetAttribute("Depleted")
@@ -978,6 +1034,17 @@ function Contract.build(
 		warning.Material, warning.Transparency, warning.CanCollide, warning.CanQuery =
 			Enum.Material.Neon, 0.62, false, false
 		e.warning = warning
+		e.model:SetAttribute(
+			"AttackPattern",
+			if e == boss
+				then (if boss.phase == 2
+					then (if e.shots % 2 == 0 then "Cross sweep" else "Induction lane")
+					else (if e.shots % 2 == 0 then "Press" else "Sweep"))
+				else "Shot"
+		)
+		local edge = Instance.new("SelectionBox")
+		edge.Adornee, edge.LineThickness, edge.Color3, edge.SurfaceTransparency, edge.Parent =
+			warning, 0.04, amber, 1, warning
 		local at = Instance.new("Attachment")
 		at.Parent = e.eye
 		local b = Instance.new("Attachment")
@@ -1200,8 +1267,14 @@ function Contract.build(
 			end
 			if e.windup > 0 and now >= e.windup then
 				e.windup = 0
-				e.recovery = now + (if e == boss then 2.8 else 1.45)
-				e.nextAttack = now + (if e == boss then 3.6 else if e == carrier then 2.4 else 1.8)
+				e.recovery = now
+					+ (if e == boss then (if boss.phase == 2 then 1.4 else 1.8) else 1.45)
+				e.nextAttack = now
+					+ (
+						if e == boss
+							then (if boss.phase == 2 then 1.8 else 2.5)
+							else if e == carrier then 2.4 else 1.8
+					)
 				local warning = e.warning
 				if warning and warning.Parent then
 					for _, p in Players:GetPlayers() do

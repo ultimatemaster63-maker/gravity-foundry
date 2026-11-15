@@ -55,7 +55,7 @@ function Wrecks.build(world: Instance, deposits: { any }, motion: RemoteEvent): 
 		table.insert(active, d)
 		for _, p in model:GetDescendants() do
 			if p:IsA("BasePart") then
-				p.Transparency, p.CanQuery = 1, false
+				p.Transparency, p.CanQuery, p.CanCollide, p.CanTouch = 1, false, false, false
 			end
 		end
 		motion:FireAllClients({

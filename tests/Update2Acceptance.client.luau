@@ -127,7 +127,7 @@ task.spawn(function()
 				batch += 1
 			end
 		end
-		check(batch == 3, "three physical offcuts per batch")
+		check(batch == 1, "one usable offcut per outlet")
 		move(Vector3.new(0, 4, -66))
 		local shield = source("component:shield")
 		for _ = 1, 100 do

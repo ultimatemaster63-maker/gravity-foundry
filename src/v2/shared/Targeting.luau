@@ -45,6 +45,9 @@ function Targeting.status(
 	then
 		return "STORAGE FULL"
 	end
+	if source:GetAttribute("Wreck") and stored > 0 then
+		return "CLEAR RAIL FOR WRECK"
+	end
 	if cooling then
 		return "RECHARGING"
 	end

@@ -654,11 +654,11 @@ local function sourceTarget(): BasePart?
 				h.Enabled = (p.Position - root.Position).Magnitude <= state.reach + 8
 					and not p:GetAttribute("Depleted")
 					and not state.depleted[p:GetAttribute("NodeKey")]
-				h.OutlineColor = if state.stored >= state.capacity
-						and not p:GetAttribute("CurrencyOnly")
-						and not p:GetAttribute("Component")
-					then UI.amber
-					else UI.jade
+				local status = sourceStatus(p, root)
+				h.Enabled = h.Enabled and status ~= "OBSTRUCTED"
+				h.OutlineColor = if status == "READY" then UI.jade else UI.amber
+				h.OutlineTransparency = if status == "READY" then 0.1 else 0.65
+
 				if
 					not p:GetAttribute("CombatSupply")
 					and (p:GetAttribute("MetalClass") == "Heavy" or p:GetAttribute("CurrencyOnly"))
@@ -846,7 +846,10 @@ remote.OnClientEvent:Connect(function(s)
 		if p:IsA("BasePart") then
 			local key = p:GetAttribute("NodeKey")
 			if key then
-				p.LocalTransparencyModifier = if s.depleted[key] then 1 else 0
+				p.LocalTransparencyModifier = if s.depleted[key]
+						and not p:GetAttribute("CurrencyOnly")
+					then 1
+					else 0
 			end
 		end
 	end
@@ -1043,16 +1046,20 @@ RunService.RenderStepped:Connect(function(dt)
 					else "HOLD E — PULL METAL")
 			highlight.Adornee = p
 			highlight.Enabled = true
-			highlight.FillTransparency = 0.9
+			highlight.FillTransparency = 1
 			highlight.OutlineColor = if status ~= "READY" then UI.amber else UI.jade
 		elseif runtime then
+			local enemyModel = p:FindFirstAncestorOfClass("Model")
+			if enemyModel and enemyModel:GetAttribute("ContractEnemy") then
+				context.Text = "PROTECTED ARMOUR / AIM AT A COMPONENT"
+			end
 			local sentry = runtime:FindFirstChild("Inspection Sentry")
 			if sentry and p:IsDescendantOf(sentry) then
 				context.Text = if state.stored > 0
 					then "SENTRY / " .. state.enemyHP .. " HP · CLICK TO LAUNCH"
 					else "FIND SCRAP TO LOAD AMMUNITION"
 				highlight.Adornee = sentry
-				highlight.Enabled = true
+				highlight.Enabled = false
 			end
 		end
 	end
@@ -1133,8 +1140,8 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 		objectiveGlow.Adornee = nearest
-		objectiveGlow.Enabled = nearest ~= nil
-		objectiveLight.Parent = nearest
+		objectiveGlow.Enabled = false -- Objective guidance never implies extractability.
+		objectiveLight.Parent = nil
 		marker.Adornee = nearest
 		marker.Enabled = nearest ~= nil
 		markerText.Text = string.upper(

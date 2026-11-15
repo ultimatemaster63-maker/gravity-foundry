@@ -63,14 +63,15 @@ for i, p in arena.deposits do
 	)
 end
 for i = 1, 3 do
-	local pos = Vector3.new(12 + (i - 2) * 1.8, 1.3, -5)
+	local pos = Vector3.new(28 + (i - 2) * 1.8, 3.05, 13)
 	local p = part(
 		"Ferrite seam " .. i,
-		Vector3.new(1.4, 2.2, 3),
+		Vector3.new(0.8, 1.6, 0.8),
 		CFrame.new(pos) * CFrame.Angles(0, 0, -0.25),
 		Color3.fromRGB(108, 47, 39),
 		Enum.Material.Slate
 	)
+	p.Shape, p.Material = Enum.PartType.Cylinder, Enum.Material.Metal
 	p:SetAttribute("Resource", "Ferrite")
 	p:SetAttribute("CurrencyOnly", true)
 	p:SetAttribute("NodeKey", "ferrite:" .. i)
@@ -405,6 +406,7 @@ end
 local function join(p: Player)
 	local s = {
 		ledger = Economy.new(),
+		contractCycle = contract.cycle,
 		held = {},
 		captures = {},
 		cooldowns = {},
@@ -533,6 +535,11 @@ local function sight(
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local ignore: { Instance } = { p.Character :: Model }
+	for _, v in world:GetChildren() do
+		if v:IsA("BasePart") and v.Name == "Loaded metal" then
+			table.insert(ignore, v)
+		end
+	end
 	if skipDepleted then
 		local s = states[p]
 		for _, d in deposits do
@@ -1119,6 +1126,14 @@ RunService.Heartbeat:Connect(function(dt)
 	training.step(dt)
 	for p, s in states do
 		local r = root(p)
+		if s.contractCycle ~= contract.cycle then
+			s.contractCycle = contract.cycle
+			clear(s)
+			s.ledger.induction, s.ledger.inductionKit = false, false
+			s.equipped, s.forge, s.volleyReadyAt = 1, false, 0
+			equip(p)
+			sync(p, "REPLAY / Rusthand fitted • recover the guarded Induction case again")
+		end
 		if r then
 			if s.droneActive then
 				if not s.drone then

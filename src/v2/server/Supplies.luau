@@ -11,7 +11,6 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 	for _, d in table.clone(deposits) do
 		if d.part:GetAttribute("CombatSupply") then
 			local base, pos = d.part, d.part.Position
-			local heavy = base:GetAttribute("MetalClass") == "Heavy"
 			local station: any = {
 				stock = { d },
 				destinations = {},
@@ -66,18 +65,6 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 				steel,
 				Enum.Material.Neon
 			)
-			for i = 2, (if heavy then 1 else 3) do
-				local metal = base:Clone()
-				metal.Name = "Recycled steel offcut " .. i
-				metal.Parent = world
-				local key = d.key .. ":batch:" .. i
-				metal:SetAttribute("NodeKey", key)
-				table.insert(
-					station.stock,
-					{ part = metal, key = key, kind = "ammo", amount = 0, regrow = 0 }
-				)
-				table.insert(deposits, station.stock[#station.stock])
-			end
 			for i, item in station.stock do
 				station.destinations[i] = base.CFrame * CFrame.new((i - 1) * 1.25 - 1.25, 0, 0.5)
 				item.part.Transparency, item.part.CanQuery = 1, false
@@ -151,8 +138,6 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 		table.insert(drops, item)
 	end
 	local previousCycle = 1
-	local lastRecoveryCheck = 0
-	local recoveryAt: { [number]: number } = { [0] = 0, [1] = 0, [2] = 0 }
 	local function output(station: any, index: number, now: number)
 		local d = station.stock[index]
 		local destination = station.destinations[index]
@@ -168,7 +153,7 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 	function self.step(
 		now: number,
 		dt: number,
-		states: any,
+		_states: any,
 		_stage: number,
 		cycle: number,
 		powered: boolean
@@ -193,6 +178,19 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 				station.index += 1
 				station.nextOutput = now + 0.65
 			end
+			-- Each powered outlet keeps at most one ready piece and replaces consumed stock.
+			local first = station.stock[1]
+			if
+				on
+				and station.index > #station.stock
+				and first.part:GetAttribute("Depleted")
+				and now >= station.nextOutput
+			then
+				output(station, 1, now)
+				station.nextOutput = now + 3.5
+			elseif not first.part:GetAttribute("Depleted") then
+				station.nextOutput = now + 2.4
+			end
 			local available = 0
 			for _, d in station.stock do
 				if not d.part:GetAttribute("Depleted") then
@@ -206,82 +204,10 @@ function Supplies.build(part: any, world: Instance, deposits: { any }): any
 			station.lamp.Color = if on then mint else steel
 			station.text.Text = if not on
 				then "GENERATOR OFFLINE / EXTRACT SHAFT JAM"
-				else "FINITE BATCH / " .. available .. " READY"
+				else "FEED / " .. available .. " READY • AUTO 3.5s"
 			if on then
 				for _, roller in station.rollers do
 					roller.CFrame *= CFrame.Angles(dt * 4, 0, 0)
-				end
-			end
-		end
-		-- No top-ups while the area's crew has stock held, in flight, or recoverable on the ground.
-		if now - lastRecoveryCheck >= 0.5 then
-			lastRecoveryCheck = now
-			for zone = 0, 2 do
-				local needed, stock = false, false
-				local function inZone(z: number): boolean
-					return (if z > -57 then 0 else if z > -103 then 1 else 2) == zone
-				end
-				for player, state in states do
-					local r = player.Character
-						and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-					local h = player.Character
-						and player.Character:FindFirstChildOfClass("Humanoid")
-					if r and h and h.Health > 0 and inZone(r.Position.Z) then
-						needed = true
-						if #state.held > 0 then
-							stock = true
-						end
-					end
-				end
-				for _, d in deposits do
-					if
-						d.part.Parent
-						and inZone(d.part.Position.Z)
-						and d.kind ~= "ferrite"
-						and not d.part:GetAttribute("Depleted")
-						and not d.part:GetAttribute("ExtractionLocked")
-						and not d.part:GetAttribute("QuestComponent")
-					then
-						-- A heavy wreck does not strand a Rusthand-only crew.
-						local usable = d.part:GetAttribute("MetalClass") ~= "Heavy"
-						for pl, state in states do
-							local rr = pl.Character
-								and pl.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-							local hh = pl.Character
-								and pl.Character:FindFirstChildOfClass("Humanoid")
-							usable = usable
-								or (
-									rr ~= nil
-									and hh ~= nil
-									and hh.Health > 0
-									and inZone(rr.Position.Z)
-									and state.equipped == 2
-								)
-						end
-						stock = stock or usable
-					end
-				end
-				for _, v in world:GetChildren() do
-					if v:IsA("BasePart") and v.Name == "Loaded metal" and inZone(v.Position.Z) then
-						stock = true
-					end
-				end
-				if not needed or stock then
-					recoveryAt[zone] = now + 16
-				elseif now >= (recoveryAt[zone] or 0) then
-					for _, station in stations do
-						if
-							station.zone == zone
-							and station.started
-							and station.index > #station.stock
-							and station.stock[1].part:GetAttribute("MetalClass") ~= "Heavy"
-						then
-							output(station, 1, now)
-							recoveryAt[zone] = now + 16
-							station.text.Text = "EMERGENCY RECOVERY / ONE OFFCUT"
-							break
-						end
-					end
 				end
 			end
 		end
