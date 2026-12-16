@@ -5,7 +5,7 @@ function Body.move(root: BasePart, cf: CFrame)
 	root.CFrame = cf
 	for _, p in root:GetChildren() do
 		if p:IsA("BasePart") and p:GetAttribute("BodyOffset") then
-			p.CFrame = cf * p:GetAttribute("BodyOffset")
+			p.CFrame = cf * (p:GetAttribute("BodyOffset") :: CFrame)
 		end
 	end
 end

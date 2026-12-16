@@ -1,0 +1,72 @@
+{
+  "name": "Gravity Foundry | Magnetic A-B",
+  "servePort": 34873,
+  "servePlaceIds": [
+    0
+  ],
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "GravityFoundryShared": {
+        "$className": "Folder",
+        "Gear": {
+          "$path": "src/v2/shared/Gear.luau"
+        },
+        "Motion": {
+          "$path": "src/v2/shared/Motion.luau"
+        },
+        "Targeting": {
+          "$path": "src/v2/shared/Targeting.luau"
+        },
+        "MagneticProfiles": {
+          "$path": "src/v2/shared/MagneticProfiles.luau"
+        },
+        "MetalBody": {
+          "$path": "src/v2/shared/MetalBody.luau"
+        },
+        "Field": {
+          "$path": "src/ab/Field.luau"
+        }
+      }
+    },
+    "ServerScriptService": {
+      "GravityFoundryV2Server": {
+        "$className": "Folder",
+        "Main": {
+          "$path": "src/ab/Main.server.luau"
+        },
+        "Bay": {
+          "$path": "src/ab/Bay.luau"
+        },
+        "Cycle": {
+          "$path": "src/ab/Cycle.luau"
+        }
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "GravityFoundryV2Client": {
+          "$className": "Folder",
+          "Main": {
+            "$path": "src/ab/Main.client.luau"
+          },
+          "Instrument": {
+            "$path": "src/v2/client/Instrument.luau"
+          },
+          "Presentation": {
+            "$path": "src/v2/client/Presentation.client.luau"
+          },
+          "MagneticFX": {
+            "$path": "src/v2/client/MagneticFX.luau"
+          },
+          "CombatCamera": {
+            "$path": "src/v2/client/CombatCamera.client.luau"
+          },
+          "MechanicalAudio": {
+            "$path": "src/v2/client/MechanicalAudio.luau"
+          }
+        }
+      }
+    }
+  }
+}

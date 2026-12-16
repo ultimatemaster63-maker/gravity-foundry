@@ -42,7 +42,8 @@ local function rig(p: Player): any
 	local glow = Instance.new("Highlight")
 	glow.Name, glow.Adornee, glow.Enabled = "Active magnetic housing", gear, false
 	glow.FillColor, glow.OutlineColor =
-		Profiles.get(p:GetAttribute("V2Equipment") or 1).color, Color3.fromRGB(205, 255, 235)
+		Profiles.get((p:GetAttribute("V2Equipment") :: number?) or 1).color,
+		Color3.fromRGB(205, 255, 235)
 	glow.FillTransparency, glow.OutlineTransparency = 0.72, 0.05
 	glow.DepthMode, glow.Parent = Enum.HighlightDepthMode.Occluded, gear
 	r.glow = glow
@@ -94,7 +95,7 @@ RunService.PreSimulation:Connect(function(dt)
 		local r = rig(p)
 		if r then
 			local a = animations[p]
-			local profile = Profiles.get(p:GetAttribute("V2Equipment") or 1)
+			local profile = Profiles.get((p:GetAttribute("V2Equipment") :: number?) or 1)
 			local shoulder, elbow, energy = 0, 0, 0
 			if a then
 				local elapsed = now - a.start

@@ -196,7 +196,7 @@ local function track(metal: BasePart, actor: Player, tier: number): any
 	end
 	local proxy = metal:Clone()
 	Body.clean(proxy)
-	proxy.Name = "Suspended " .. (metal:GetAttribute("SourceName") or "metal")
+	proxy.Name = "Suspended " .. ((metal:GetAttribute("SourceName") :: string?) or "metal")
 	proxy.Anchored, proxy.CanQuery, proxy.CanCollide, proxy.CanTouch, proxy.CastShadow =
 		true, false, false, false, false
 	-- Always reset visibility: a renewable source/proxy may have been locally hidden.
@@ -593,7 +593,7 @@ RunService:BindToRenderStep(
 				tracked[metal] = nil
 			else
 				Body.hide(metal, 1)
-				local slot = metal:GetAttribute("RailSlot") or 1
+				local slot = (metal:GetAttribute("RailSlot") :: number?) or 1
 				local extent = math.max(data.proxy.Size.X, data.proxy.Size.Y, data.proxy.Size.Z) / 2
 				local destination = root.CFrame * Motion.rail(data.tier, slot, t, data.proxy.Size)
 				if fp and data.actor == player then
@@ -626,7 +626,7 @@ RunService:BindToRenderStep(
 					)
 				end
 				local pulling = t - data.start
-					< (metal:GetAttribute("PullDuration") or Motion.pullTime)
+					< ((metal:GetAttribute("PullDuration") :: number?) or Motion.pullTime)
 				if data.state == "launch" then
 					data.proxy.CFrame = Motion.flight(
 						data.launchOrigin,
@@ -634,7 +634,7 @@ RunService:BindToRenderStep(
 						t - data.launchAt,
 						data.duration,
 						data.heavy,
-						metal:GetAttribute("FlightReleaseDelay")
+						metal:GetAttribute("FlightReleaseDelay") :: number?
 					)
 				elseif pulling then
 					local e = emitter(data.actor)
@@ -643,7 +643,7 @@ RunService:BindToRenderStep(
 						destination,
 						if e then e.Position else root.Position,
 						t - data.start,
-						metal:GetAttribute("PullDuration")
+						metal:GetAttribute("PullDuration") :: number?
 					)
 				else
 					data.proxy.CFrame = data.proxy.CFrame:Lerp(destination, 1 - math.exp(-18 * dt))
@@ -658,7 +658,7 @@ RunService:BindToRenderStep(
 						then 1
 						else math.clamp(
 							(
-								(metal:GetAttribute("PullDuration") or Motion.pullTime)
+								((metal:GetAttribute("PullDuration") :: number?) or Motion.pullTime)
 								- (t - data.start)
 							) / 0.13,
 							0,

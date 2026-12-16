@@ -24,7 +24,7 @@ CAS:BindAction("V2ShoulderCamera", function(_, state)
 		else Enum.CameraType.Custom
 	return Enum.ContextActionResult.Sink
 end, false, Enum.KeyCode.Q, Enum.KeyCode.ButtonR3)
-UIS.InputChanged:Connect(function(input, processed)
+UIS.InputChanged:Connect(function(input: InputObject, processed: boolean)
 	if
 		shoulder
 		and not processed
